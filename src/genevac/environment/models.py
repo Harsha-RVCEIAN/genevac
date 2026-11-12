@@ -103,13 +103,16 @@ class Obstacle:
     """A static rectangular obstacle within the building."""
 
     id: str
-    bounds: Rectangle
+    bounds: Union[Rectangle, Tuple[float, float, float, float]]
 
     def __post_init__(self) -> None:
         if not self.id or not isinstance(self.id, str):
             raise ValueError(f"Obstacle ID must be a non-empty string, got {self.id!r}")
-        if not isinstance(self.bounds, Rectangle):
-            raise TypeError(f"bounds must be a Rectangle, got {type(self.bounds)}")
+        if isinstance(self.bounds, (tuple, list)) and len(self.bounds) == 4:
+            min_x, min_y, max_x, max_y = (float(v) for v in self.bounds)
+            object.__setattr__(self, "bounds", Rectangle(min_x, min_y, max_x - min_x, max_y - min_y))
+        elif not isinstance(self.bounds, Rectangle):
+            raise TypeError(f"bounds must be a Rectangle or 4-tuple, got {type(self.bounds)}")
 
     @property
     def x(self) -> float:
@@ -137,20 +140,33 @@ class Exit:
     """An exterior boundary exit opening connected to an accessible walkable area."""
 
     id: str
-    segment: LineSegment
-    width: float
-    boundary: str  # "left", "right", "bottom", "top"
-    connected_area_id: str
+    segment: Optional[LineSegment] = None
+    width: float = 2.0
+    boundary: str = "bottom"  # "left", "right", "bottom", "top"
+    connected_area_id: str = "exterior"
     is_open: bool = True
+    position: Optional[Tuple[float, float]] = None
 
     def __post_init__(self) -> None:
         if not self.id or not isinstance(self.id, str):
             raise ValueError(f"Exit ID must be a non-empty string, got {self.id!r}")
-        if not isinstance(self.segment, LineSegment):
-            raise TypeError(f"segment must be a LineSegment, got {type(self.segment)}")
         self.width = float(self.width)
         if self.width <= 0:
             raise ValueError(f"Exit width must be strictly positive (> 0), got {self.width}")
+
+        if self.position is not None:
+            px, py = float(self.position[0]), float(self.position[1])
+            self.position = (px, py)
+            if self.segment is None:
+                hw = self.width / 2.0
+                self.segment = LineSegment(Point(px - hw, py), Point(px + hw, py))
+        elif self.segment is not None:
+            if not isinstance(self.segment, LineSegment):
+                raise TypeError(f"segment must be a LineSegment, got {type(self.segment)}")
+            self.position = (self.segment.midpoint.x, self.segment.midpoint.y)
+        else:
+            raise TypeError("Exit requires either 'segment' (LineSegment) or 'position' (Tuple[float, float])")
+
         if not self.connected_area_id or not isinstance(self.connected_area_id, str):
             raise ValueError(f"connected_area_id must be a non-empty string, got {self.connected_area_id!r}")
         if not self.boundary or not isinstance(self.boundary, str):

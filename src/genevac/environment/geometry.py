@@ -94,6 +94,37 @@ class Rectangle:
         """Bottom edge Y coordinate."""
         return self.y + self.height
 
+    @property
+    def min_x(self) -> float:
+        """Minimum X coordinate (left edge)."""
+        return self.left
+
+    @property
+    def min_y(self) -> float:
+        """Minimum Y coordinate (top edge)."""
+        return self.top
+
+    @property
+    def max_x(self) -> float:
+        """Maximum X coordinate (right edge)."""
+        return self.right
+
+    @property
+    def max_y(self) -> float:
+        """Maximum Y coordinate (bottom edge)."""
+        return self.bottom
+
+    def __iter__(self):
+        """Allow tuple unpacking: min_x, min_y, max_x, max_y = rect."""
+        yield self.min_x
+        yield self.min_y
+        yield self.max_x
+        yield self.max_y
+
+    def __getitem__(self, index: int) -> float:
+        """Allow index access: rect[0] -> min_x."""
+        return (self.min_x, self.min_y, self.max_x, self.max_y)[index]
+
     def contains_point(self, point: Point) -> bool:
         """Check if a point lies within or on the rectangle boundary."""
         return self.left <= point.x <= self.right and self.top <= point.y <= self.bottom
@@ -134,6 +165,11 @@ class LineSegment:
     def length(self) -> float:
         """Length of the segment in meters."""
         return self.start.distance_to(self.end)
+
+    @property
+    def midpoint(self) -> Point:
+        """Midpoint of the segment in meters."""
+        return Point((self.start.x + self.end.x) / 2.0, (self.start.y + self.end.y) / 2.0)
 
     def as_tuple(self) -> tuple[tuple[float, float], tuple[float, float]]:
         """Return ((x1, y1), (x2, y2)) coordinates."""

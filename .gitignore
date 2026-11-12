@@ -7,6 +7,7 @@ __pycache__/
 .venv/
 venv/
 env/
+ENV/
 
 # Pytest / Testing caches
 .pytest_cache/
@@ -17,8 +18,24 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+*.swp
+*.swo
 
-# Build artifacts
+# Build & packaging artifacts
 build/
 dist/
 *.egg-info/
+*.egg
+
+# Environment variables & secrets
+.env
+.env.local
+*.secret
+
+# Project data & logs
+data/processed/*
+!data/processed/.gitkeep
+output/
+logs/
+*.log
+*.tmp

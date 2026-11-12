@@ -818,3 +818,23 @@ SESSION HISTORY & LOG ENTRIES:
   * Full pytest suite: 286 passed, 1 warning (upstream pygame pkg_resources) in 7.75s.
   * Zero changes to production source or test files.
   * Git status: branch `pavan`, zero staged files, zero commits, zero pushes.
+
+[2026-11-12 20:45:00 IST] - Branch Integration: Pulled Harsha Subsystems into Pavan Workspace
+- Objective: Integrate Person B's modules and assets from `origin/harsha` branch into Pavan's working environment (`genevac/`) with zero regressions to Person A's authoritative simulation engine.
+- Deliverables Pulled & Integrated:
+  * Subsystems: `genevac.prediction`, `genevac.metrics`, `genevac.analytics`, `genevac.experiments`, `genevac.export`, `genevac.pedestrians`.
+  * Data & Research: `data/` (ETH/UCY, TrajNet, sample trajectories, scenario configurations), `research/` (MID reference, latency benchmark, test stages), `prompt_outputs/`.
+  * Scripts & CLI: `scripts/run_simulation.py`, `scripts/run_experiments.py`, `scripts/evaluate_predictions.py`, `src/genevac/main.py`.
+  * Documentation: Integrated all Person B contracts, specifications, research reviews, and system architecture docs under `docs/` (`docs/person_b_architecture_overview.md`, `docs/ai/`, etc.).
+  * Tests: Added all 21 test suites from Harsha's branch to `tests/`.
+- Compatibility & Bridge Implementations:
+  * Added `src/genevac/environment/environment_map.py` and exported `EnvironmentMap` from `genevac.environment`.
+  * Extended `Exit` and `Obstacle` models in `src/genevac/environment/models.py` and `Rectangle`/`LineSegment` in `geometry.py` to seamlessly support both authoritative building definitions and lightweight scenario definitions.
+  * Added `src/genevac/simulation/lightweight_engine.py` and integrated smart dispatch in `SimulationEngine.__new__` to support both authoritative `(building, registry)` and lightweight `(environment=...)` executions.
+  * Extended `src/genevac/visualization/__init__.py` to export matplotlib plotting utilities (`plot_trajectories`, `plot_heatmap`) alongside Pygame viewer.
+  * Unified `requirements.txt`, `pyproject.toml`, and `.gitignore`.
+- Verification:
+  * Test Suite: **482 passed**, 0 failed, 1 warning in 6.85s (`PYTHONPATH=src .venv/bin/pytest`). Zero regressions across both Person A (286 tests) and Person B (196 tests).
+  * Interactive / Headless App: Verified with `SDL_VIDEODRIVER=dummy`.
+  * CLI & Scripts: Verified `main.py --help`, `run_simulation.py --help`, `run_experiments.py`, and `evaluate_predictions.py`.
+  * Examples: Verified `examples/person_b_integration_demo.py` execution (FDE = 0.000m).

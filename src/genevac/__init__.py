@@ -1,6 +1,3 @@
-"""GenEvac-Sentinel: Educational 2D Evacuation Simulation.
-
-Week 1: Building Map and Environment MVP.
-"""
+"""GenEvac-Sentinel: AI-assisted pedestrian evacuation simulation, trajectory prediction, and analytics framework."""
 
 __version__ = "0.1.0"

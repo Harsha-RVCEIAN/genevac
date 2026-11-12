@@ -44,6 +44,14 @@ class SimulationEngine:
     - Records immutable simulation events deterministically
     """
 
+    def __new__(cls, *args, **kwargs):
+        if cls is SimulationEngine:
+            from genevac.environment.environment_map import EnvironmentMap
+            from genevac.simulation.lightweight_engine import LightweightSimulationEngine
+            if "environment" in kwargs or (args and isinstance(args[0], EnvironmentMap)):
+                return LightweightSimulationEngine(*args, **kwargs)
+        return super().__new__(cls)
+
     def __init__(
         self,
         building: Building,
