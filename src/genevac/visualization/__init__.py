@@ -9,9 +9,14 @@ from typing import List, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 
-from genevac.visualization.app import run_app
 from genevac.visualization.coordinates import Viewport
 from genevac.visualization.renderer import EnvironmentRenderer, draw_building
+
+
+def run_app(*args, **kwargs):
+    """Launch interactive Pygame simulation app."""
+    from genevac.visualization.app import run_app as _run_app
+    return _run_app(*args, **kwargs)
 
 
 def plot_trajectories(trajectories: List[List[Tuple[float, float]]], title: str = "Pedestrian Trajectories") -> plt.Figure:
