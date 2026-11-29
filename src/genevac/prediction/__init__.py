@@ -7,10 +7,19 @@ from types import MappingProxyType
 
 from genevac.prediction.adapter import SimulationTrajectoryAdapter, SnapshotAdaptationReport
 from genevac.prediction.baseline import ConstantVelocityPredictor
-from genevac.prediction.dataset_adapter import DatasetAdapter, SimulationEvaluationAdapter
+from genevac.prediction.dataset_adapter import (
+    DatasetAdapter,
+    RealWorldWindowConversionReport,
+    SimulationEvaluationAdapter,
+    load_real_world_partition_samples,
+    validate_mid_config_for_samples,
+    validate_real_world_manifest,
+    window_to_evaluation_sample,
+)
 from genevac.prediction.dataset_pipeline import (
     DatasetWindow,
     export_dataset,
+    export_eth_ucy_loso_subset,
     identify_dataset,
     inventory_datasets,
     load_eth_ucy,
@@ -299,16 +308,22 @@ __all__ = [
     "SOCIAL_FEATURE_DIM",
     "SafetyCheckResult",
     "SafetyInterventionEvent",
+    "RealWorldWindowConversionReport",
     "SampleGenerator",
     "SimulationEvaluationAdapter",
     "export_dataset",
+    "export_eth_ucy_loso_subset",
     "identify_dataset",
     "inventory_datasets",
     "load_eth_ucy",
+    "load_real_world_partition_samples",
     "load_sdd_table",
     "make_windows",
     "split_by_agent",
+    "validate_mid_config_for_samples",
+    "validate_real_world_manifest",
     "validate_trajectories",
+    "window_to_evaluation_sample",
     "SimulationTrajectoryAdapter",
     "SnapshotAdaptationReport",
     "SocialInteractionSummary",

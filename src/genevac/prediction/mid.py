@@ -2403,6 +2403,60 @@ class EvacuationMIDPredictor:
 
         }
 
+    def save_checkpoint(self, path: Union[str, "os.PathLike[str]"]) -> "Path":
+        """Save model weights, config, and training provenance to a PyTorch checkpoint."""
+        from pathlib import Path
+
+        dest = Path(path)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "config": dataclasses.asdict(self.config),
+            "network_state_dict": self.network.state_dict(),
+            "provenance": {
+                "is_trained": self._is_trained,
+                "training_sample_count": self._training_sample_count,
+                "training_epochs_completed": self._training_epochs_completed,
+                "training_source": self._training_source,
+                "interaction_scenarios": list(self._interaction_scenarios),
+                "has_social_interactions": self._has_social_interactions,
+                "training_error": self._training_error,
+            },
+        }
+        torch.save(payload, dest)
+        return dest
+
+    @classmethod
+    def load_checkpoint(
+        cls,
+        path: Union[str, "os.PathLike[str]"],
+        device: Optional[str] = None,
+    ) -> "EvacuationMIDPredictor":
+        """Load an EvacuationMIDPredictor checkpoint and restore weights and provenance."""
+        from pathlib import Path
+
+        src = Path(path)
+        if not src.is_file():
+            raise FileNotFoundError(f"MID checkpoint not found: {src}")
+        target_device = device if device is not None else "cpu"
+        payload = torch.load(src, map_location=target_device, weights_only=False)
+        cfg_dict = dict(payload["config"])
+        if device is not None:
+            cfg_dict["device"] = device
+        config = EvacuationMIDConfig(**cfg_dict)
+        predictor = cls(config)
+        predictor.network.load_state_dict(payload["network_state_dict"])
+        predictor.network.eval()
+
+        prov = payload.get("provenance", {})
+        predictor._is_trained = bool(prov.get("is_trained", False))
+        predictor._training_sample_count = int(prov.get("training_sample_count", 0))
+        predictor._training_epochs_completed = int(prov.get("training_epochs_completed", 0))
+        predictor._training_source = str(prov.get("training_source", "checkpoint"))
+        predictor._interaction_scenarios = tuple(prov.get("interaction_scenarios", ()))
+        predictor._has_social_interactions = bool(prov.get("has_social_interactions", False))
+        predictor._training_error = prov.get("training_error")
+        return predictor
+
 
 
 
