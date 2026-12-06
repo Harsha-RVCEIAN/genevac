@@ -51,6 +51,8 @@ class SimulationEngine:
         dt: float = 0.1,
         observation_interval: float = 0.4,
         block_unassigned_exits: bool = True,
+        prediction_config: Optional[Any] = None,
+        prediction_service: Optional[Any] = None,
     ) -> None:
         if not isinstance(building, Building):
             raise TypeError(f"building must be a Building instance, got {type(building).__name__}")
@@ -75,6 +77,15 @@ class SimulationEngine:
         self._event_counter: int = 0
         self._open_exit_ids: set[str] = {ex.id for ex in self._building.exits if ex.is_open}
         self._block_unassigned_exits: bool = block_unassigned_exits
+
+        # Optional read-only prediction & safety integration (Phase 5 Part D)
+        self._prediction_service: Optional[Any] = None
+        if prediction_service is not None:
+            self._prediction_service = prediction_service
+        elif prediction_config is not None and getattr(prediction_config, "enabled", False):
+            from genevac.prediction.runtime import SimulationPredictionService
+
+            self._prediction_service = SimulationPredictionService(prediction_config)
 
         self._initialize_simulation()
 
@@ -102,6 +113,18 @@ class SimulationEngine:
     def latest_snapshot(self) -> Optional[SimulationObservationSnapshot]:
         """The most recently generated observation snapshot."""
         return self._latest_snapshot
+
+    @property
+    def prediction_service(self) -> Optional[Any]:
+        """Optional read-only prediction & safety service attached to this engine."""
+        return self._prediction_service
+
+    @property
+    def latest_predictions(self) -> Mapping[str, Any]:
+        """Read-only mapping of agent_id -> AgentPredictionRecord from the latest observation tick."""
+        if self._prediction_service is None:
+            return {}
+        return self._prediction_service.latest_predictions
 
     @property
     def events(self) -> tuple[SimulationEvent, ...]:
@@ -338,6 +361,12 @@ class SimulationEngine:
             dt=self._clock.dt,
             observation_interval=self._clock.observation_interval,
         )
+        if self._prediction_service is not None:
+            self._prediction_service.on_snapshot(
+                self._latest_snapshot,
+                building=self._building,
+                registry=self._registry,
+            )
         self._initialized = True
 
     def step(self) -> Optional[SimulationObservationSnapshot]:
@@ -404,6 +433,12 @@ class SimulationEngine:
                 observation_interval=self._clock.observation_interval,
             )
             self._latest_snapshot = snapshot
+            if self._prediction_service is not None:
+                self._prediction_service.on_snapshot(
+                    snapshot,
+                    building=self._building,
+                    registry=self._registry,
+                )
             return snapshot
 
         return None

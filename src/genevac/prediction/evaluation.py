@@ -401,6 +401,43 @@ class SafetyComparisonReport:
     total_neighbor_violations: int
     mean_correction_m: float
     max_correction_m: float
+    # Phase 5 additive before/after violation breakdown
+    raw_wall_violations: int = 0
+    adjusted_wall_violations: int = 0
+    raw_obstacle_violations: int = 0
+    adjusted_obstacle_violations: int = 0
+    raw_walkable_violations: int = 0
+    adjusted_walkable_violations: int = 0
+    raw_neighbor_violations: int = 0
+    adjusted_neighbor_violations: int = 0
+    unresolved_unsafe_trajectories: int = 0
+    unsupported_reasons: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "raw_ade": self.raw_report.mean_ade,
+            "raw_fde": self.raw_report.mean_fde,
+            "adjusted_ade": self.safe_report.mean_ade,
+            "adjusted_fde": self.safe_report.mean_fde,
+            "evaluated_samples": self.raw_report.evaluated_samples,
+            "safety_evaluated_samples": self.safety_evaluated_samples,
+            "safety_unsupported_samples": self.safety_unsupported_samples,
+            "raw_safe_samples": self.raw_safe_samples,
+            "adjusted_safe_samples": self.adjusted_safe_samples,
+            "total_interventions": self.total_interventions,
+            "raw_wall_violations": self.raw_wall_violations,
+            "adjusted_wall_violations": self.adjusted_wall_violations,
+            "raw_obstacle_violations": self.raw_obstacle_violations,
+            "adjusted_obstacle_violations": self.adjusted_obstacle_violations,
+            "raw_walkable_violations": self.raw_walkable_violations,
+            "adjusted_walkable_violations": self.adjusted_walkable_violations,
+            "raw_neighbor_violations": self.raw_neighbor_violations,
+            "adjusted_neighbor_violations": self.adjusted_neighbor_violations,
+            "unresolved_unsafe_trajectories": self.unresolved_unsafe_trajectories,
+            "mean_correction_m": self.mean_correction_m,
+            "max_correction_m": self.max_correction_m,
+            "unsupported_reasons": list(self.unsupported_reasons),
+        }
 
 
 class PredictionEvaluator:
@@ -688,6 +725,16 @@ class PredictionEvaluator:
         wall_obs_violations = 0
         walkable_violations = 0
         neighbor_violations = 0
+        raw_wall = 0
+        adj_wall = 0
+        raw_obst = 0
+        adj_obst = 0
+        raw_walk = 0
+        adj_walk = 0
+        raw_nbr = 0
+        adj_nbr = 0
+        unresolved_trajs = 0
+        unsupported_reasons: list[str] = []
         correction_mags: list[float] = []
 
         for sample in samples:
@@ -735,14 +782,26 @@ class PredictionEvaluator:
                     raw_safe_count += 1
                 if safety_res.is_adjusted_safe:
                     adjusted_safe_count += 1
+                else:
+                    unresolved_trajs += 1
                 total_interventions += safety_res.interventions_applied
                 wall_obs_violations += safety_res.wall_obstacle_violations
                 walkable_violations += safety_res.walkable_violations
                 neighbor_violations += safety_res.neighbor_violations
+                raw_wall += getattr(safety_res, "raw_wall_violations", 0)
+                adj_wall += getattr(safety_res, "adjusted_wall_violations", 0)
+                raw_obst += getattr(safety_res, "raw_obstacle_violations", 0)
+                adj_obst += getattr(safety_res, "adjusted_obstacle_violations", 0)
+                raw_walk += getattr(safety_res, "raw_walkable_violations", safety_res.walkable_violations)
+                adj_walk += getattr(safety_res, "adjusted_walkable_violations", 0)
+                raw_nbr += getattr(safety_res, "raw_neighbor_violations", safety_res.neighbor_violations)
+                adj_nbr += getattr(safety_res, "adjusted_neighbor_violations", 0)
                 for v in safety_res.violations:
                     correction_mags.append(v.correction_magnitude_m)
             else:
                 safety_unsupported += 1
+                if safety_res.unsupported_reason and safety_res.unsupported_reason not in unsupported_reasons:
+                    unsupported_reasons.append(safety_res.unsupported_reason)
 
         return SafetyComparisonReport(
             raw_report=self._aggregate_results(len(samples), raw_results),
@@ -757,6 +816,16 @@ class PredictionEvaluator:
             total_neighbor_violations=neighbor_violations,
             mean_correction_m=statistics.fmean(correction_mags) if correction_mags else 0.0,
             max_correction_m=max(correction_mags) if correction_mags else 0.0,
+            raw_wall_violations=raw_wall,
+            adjusted_wall_violations=adj_wall,
+            raw_obstacle_violations=raw_obst,
+            adjusted_obstacle_violations=adj_obst,
+            raw_walkable_violations=raw_walk,
+            adjusted_walkable_violations=adj_walk,
+            raw_neighbor_violations=raw_nbr,
+            adjusted_neighbor_violations=adj_nbr,
+            unresolved_unsafe_trajectories=unresolved_trajs,
+            unsupported_reasons=unsupported_reasons,
         )
 
     @staticmethod

@@ -111,8 +111,15 @@ from genevac.prediction.interfaces import (
 )
 from genevac.prediction.safety import (
     SafeTrajectoryResult,
+    SafetyConfig,
     TrajectorySafetyAdapter,
     TrajectorySafetyViolation,
+)
+from genevac.prediction.runtime import (
+    AgentPredictionRecord,
+    PredictionRuntimeConfig,
+    SimulationPredictionService,
+    resolve_execution_device,
 )
 from genevac.prediction.controller import (
     CandidateEvaluation,
@@ -487,4 +494,9 @@ __all__ = [
     "LayoutConditionedMIDPredictor",
     "MIDLayoutConfig",
     "SceneLayoutCNN",
+    "SafetyConfig",
+    "AgentPredictionRecord",
+    "PredictionRuntimeConfig",
+    "SimulationPredictionService",
+    "resolve_execution_device",
 ]

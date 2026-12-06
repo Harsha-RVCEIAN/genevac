@@ -37,6 +37,12 @@ class EnvironmentRenderer:
     EXIT_CLOSED: Color = (239, 68, 68)
     PEDESTRIAN: Color = (37, 99, 235)
     PEDESTRIAN_BLOCKED: Color = (245, 158, 11)
+    OBSERVED_TRAJECTORY: Color = (59, 130, 246)
+    STOCHASTIC_SAMPLE: Color = (147, 197, 253)
+    RAW_PREDICTION: Color = (245, 158, 11)
+    SAFE_PREDICTION: Color = (16, 185, 129)
+    CORRECTION_VECTOR: Color = (217, 70, 239)
+    SAFETY_WARNING: Color = (239, 68, 68)
 
     def __init__(self, *, draw_labels: bool = True, pedestrian_outline: bool = True) -> None:
         self.draw_labels = bool(draw_labels)
@@ -124,8 +130,10 @@ class EnvironmentRenderer:
         viewport: Any,
         *,
         engine: Optional[Any] = None,
+        show_predictions: bool = False,
+        show_stochastic_samples: bool = False,
     ) -> None:
-        """Draw floor, obstacles, walls, exits, and (when supplied) pedestrians."""
+        """Draw floor, obstacles, walls, exits, pedestrians, and optional prediction overlays."""
         pg = self._require_pygame()
         if screen is None or building is None or viewport is None:
             raise ValueError("screen, building, and viewport are required")
@@ -137,6 +145,18 @@ class EnvironmentRenderer:
         self._draw_exits(screen, building, viewport)
 
         if engine is not None:
+            if show_predictions:
+                preds = self._value(engine, "latest_predictions")
+                pred_svc = self._value(engine, "prediction_service")
+                traj_snap = self._value(pred_svc, "latest_snapshot") if pred_svc is not None else None
+                if preds:
+                    self.draw_predictions(
+                        screen,
+                        viewport,
+                        preds,
+                        trajectory_snapshot=traj_snap,
+                        show_stochastic_samples=show_stochastic_samples,
+                    )
             registry = self._value(engine, "registry")
             if registry is not None:
                 self._draw_pedestrians(screen, registry, viewport)
@@ -274,6 +294,82 @@ class EnvironmentRenderer:
                     self._fonts()
                     label = self._small_font.render(str(pedestrian_id), True, (15, 23, 42))
                     screen.blit(label, (center[0] + radius_px + 2, center[1] - radius_px - 2))
+
+    def _draw_dashed_polyline(
+        self,
+        screen: Any,
+        points: Sequence[Tuple[int, int]],
+        color: Color,
+        width: int = 2,
+    ) -> None:
+        pg = self._require_pygame()
+        for idx in range(len(points) - 1):
+            if idx % 2 == 0:
+                pg.draw.line(screen, color, points[idx], points[idx + 1], width)
+
+    def draw_predictions(
+        self,
+        screen: Any,
+        viewport: Any,
+        predictions: Any,
+        *,
+        trajectory_snapshot: Optional[Any] = None,
+        show_stochastic_samples: bool = False,
+        max_stochastic_samples: int = 10,
+    ) -> None:
+        """Render observed history, raw/safe predictions, correction vectors, and warnings.
+
+        Accepts a mapping of ``agent_id -> AgentPredictionRecord`` (or iterable of records).
+        Uses distinguishable visual styles without modifying simulation or prediction state.
+        """
+        pg = self._require_pygame()
+        records = predictions.values() if isinstance(predictions, dict) else self._iter(predictions)
+        traj_map = getattr(trajectory_snapshot, "trajectories", {}) if trajectory_snapshot is not None else {}
+
+        for rec in records:
+            if getattr(rec, "status", "OK") != "OK":
+                continue
+            aid = str(getattr(rec, "agent_id", ""))
+
+            # 1. Observed historical trajectory
+            obs_seq = traj_map.get(aid, ())
+            if len(obs_seq) >= 2:
+                obs_pts = [self._screen_point(viewport, (float(o.x), float(o.y))) for o in obs_seq]
+                pg.draw.lines(screen, self.OBSERVED_TRAJECTORY, False, obs_pts, 2)
+
+            # 2. Optional stochastic trajectory samples
+            stoch = getattr(rec, "stochastic_prediction", None)
+            if show_stochastic_samples and stoch is not None:
+                for sample_traj in getattr(stoch, "samples", ())[:max_stochastic_samples]:
+                    pts = [self._screen_point(viewport, (float(p.x), float(p.y))) for p in sample_traj.predictions]
+                    if len(pts) >= 2:
+                        pg.draw.lines(screen, self.STOCHASTIC_SAMPLE, False, pts, 1)
+
+            # 3. Raw predicted trajectory (dashed amber)
+            raw_pred = getattr(rec, "raw_prediction", None)
+            if raw_pred is not None and len(raw_pred.predictions) >= 2:
+                raw_pts = [self._screen_point(viewport, (float(p.x), float(p.y))) for p in raw_pred.predictions]
+                self._draw_dashed_polyline(screen, raw_pts, self.RAW_PREDICTION, width=2)
+
+            # 4. Safety-adjusted predicted trajectory (solid emerald)
+            safe_pred = getattr(rec, "safe_prediction", None)
+            if safe_pred is not None and len(safe_pred.predictions) >= 2:
+                safe_pts = [self._screen_point(viewport, (float(p.x), float(p.y))) for p in safe_pred.predictions]
+                pg.draw.lines(screen, self.SAFE_PREDICTION, False, safe_pts, 2)
+
+            # 5. Correction vectors and collision/obstacle warnings
+            safety_res = getattr(rec, "safety_result", None)
+            if safety_res is not None and getattr(safety_res, "safety_evaluated", False):
+                for v in getattr(safety_res, "violations", ()):
+                    raw_sp = self._screen_point(viewport, v.raw_position)
+                    adj_sp = self._screen_point(viewport, v.adjusted_position)
+                    if v.correction_magnitude_m > 1e-3:
+                        pg.draw.line(screen, self.CORRECTION_VECTOR, raw_sp, adj_sp, 2)
+                    pg.draw.circle(screen, self.SAFETY_WARNING, raw_sp, 5, width=2)
+                    if self.draw_labels and v.correction_magnitude_m > 0.05:
+                        self._fonts()
+                        tag = self._small_font.render(f"! {v.correction_magnitude_m:.2f}m", True, self.SAFETY_WARNING)
+                        screen.blit(tag, (raw_sp[0] + 6, raw_sp[1] - 8))
 
 
 __all__ = ["EnvironmentRenderer"]
