@@ -4,13 +4,28 @@ An educational 2D continuous evacuation simulation, AI trajectory prediction, an
 
 ---
 
-## Current Status: Integrated System (Person A + Person B)
+## Branch Ownership & Current Status (`pavan` Branch)
 
-The repository integrates **Person A** (authoritative simulation engine, physical kinematics, geometric environment, and Pygame renderer) and **Person B** (prediction adapter, baseline forecasting models, live spatial analytics, congestion heatmaps, batch scenario comparison, and evaluation metrics):
+- **Branch Maintainer & Module B Part 1 Owner**: **Pavan** (`pavan` branch)
+  - Handled the authoritative **Simulation Engine** (`genevac.simulation`), **2D Environment & Geometry Models** (`genevac.environment`), **Procedural Layout Generation** (`OpenHall`, `Bottleneck`, `CorridorNetwork`, `MultiRoom`), **Population Generation** (`genevac.population`), **Dataset Pipeline** (`genevac.datasets`), **Pygame Visualization** (`genevac.visualization`), and the **Interactive Pygame Layout Editor (Phases 1–7)**.
+- **Person B Subsystems (Integrated)**: **Harsha** (`harsha` branch)
+  - Trajectory Prediction (`genevac.prediction`), Evacuation & Crowd Metrics (`genevac.metrics`), Live Analytics & Heatmaps (`genevac.analytics`), Batch Experiments (`genevac.experiments`), and Exporters (`genevac.export`).
+- **Verification**: **752 tests passing** (`PYTHONPATH=src .venv/bin/pytest`) with zero failures, plus organized visual verification artifacts in [`verification_results/`](verification_results/).
 
-- **Person A Subsystems**: Environment (`genevac.environment`), Pedestrian Domain (`genevac.pedestrian`), Simulation Engine (`genevac.simulation`), and Pygame Visualization (`genevac.visualization`).
-- **Person B Subsystems**: Trajectory Prediction (`genevac.prediction`), Evacuation & Crowd Metrics (`genevac.metrics`), Live Analytics & Heatmaps (`genevac.analytics`), Batch Experiments (`genevac.experiments`), and Exporters (`genevac.export`).
-- **Verification**: **482 tests passing** across 33 test modules with zero failures.
+---
+
+## Key Capabilities Implemented on This Branch
+
+1. **Procedural Layout Generation (`genevac.environment.generation`)**:
+   - Four parameterized, seed-reproducible layout families: `OpenHallGenerator`, `BottleneckGenerator`, `CorridorNetworkGenerator`, and `MultiRoomGenerator`.
+   - `GeometryComposer` for walls/doorways/exits, `LayoutValidator` + `EvacuationReachabilityValidator`, and `compute_layout_complexity()`.
+2. **Population & Dataset Pipelines (`genevac.population`, `genevac.datasets`)**:
+   - Region-weighted and clustered pedestrian spawn sampling, assignment validation, and multi-run simulation dataset recording/export (`manifest.json`, `environments/`, `runs/`).
+3. **Interactive Pygame Layout Editor (`--mode editor`, Phases 1–7)**:
+   - **Phases 1–3**: Integrated `EditorController` alongside Simulation Mode (`E` / `S`), zoom/pan/fit, adaptive grid & snap-to-grid, layout loading, selection/move/rotate/resize, and manual drawing of rooms, corridors, walls, and obstacles.
+   - **Phase 4**: Drag-and-drop Composition Palette (`OpenHall`, `Bottleneck`, `CorridorNetwork`, `MultiRoom`, `Room`, `Corridor`, `Wall`, `Obstacle`, `SpawnRegion`), unlimited multi-layout temporary staging (`Pending Connection`), dependency-aware `Delete`/`Backspace`, and universal 8-handle uniform/non-uniform scaling.
+   - **Phases 5–6.5**: Two-step `Connect` tool (`C`) with shared-boundary doorways & bridge corridors, interactive `Add Exit` (`5`) / `Add Doorway` (`6`) with adaptive gap sizing, open/closed toggling (`O`), and idempotent `Auto Walls` (`A`) along exposed perimeters.
+   - **Phase 7**: Versioned JSON `Save` (`Ctrl+S`), `Save As`, and `Load` (`L` / `Ctrl+O`) preserving canonical `Building` geometry and staged groups with a 3-choice (`Save` / `Discard` / `Cancel`) unsaved-changes guard.
 
 ---
 
@@ -67,11 +82,11 @@ pip install -r requirements-dev.txt
 
 ### 2. Run Test Suite
 ```bash
-# Run the complete test suite (482 tests)
-PYTHONPATH=src pytest
+# Run the complete test suite (752 tests)
+PYTHONPATH=src .venv/bin/pytest
 
 # Run with verbose output
-PYTHONPATH=src pytest -v
+PYTHONPATH=src .venv/bin/pytest -v
 ```
 
 ### 3. Launch Interactive Pygame Simulation & Layout Editor (Person A)
@@ -118,26 +133,30 @@ print('Headless OK')
 
 ```
 genevac/
-├── data/                   # Raw & processed trajectory datasets (ETH/UCY, TrajNet, samples)
-├── docs/                   # Full documentation suite (Person A specs + Person B contracts)
+├── data/                   # Raw & processed trajectory datasets, ETH/UCY, demo exploration runs
+├── docs/                   # Full documentation suite (Person A specs, Layout Editor Guide, Person B contracts)
 ├── examples/               # Integration blueprints and demonstration scripts
-├── maps/                   # Canonical building layouts and JSON floor plans
+├── maps/                   # Canonical building layouts and saved custom JSON floor plans
+├── notebooks/              # Exploratory notebooks for layouts, population, and dataset pipelines
 ├── research/               # MID research notes, latency benchmarks, and references
 ├── scripts/                # Evaluation, simulation, and experiment execution scripts
+├── verification_results/   # Organized visual verification screenshots & artifacts (Stage 1–5, Editor Phases 1–7)
 ├── src/genevac/
-│   ├── analytics/          # Live analytics pipeline, timeseries charts, and congestion heatmaps
-│   ├── environment/        # 2D Geometry primitives, Building models, EnvironmentMap, serialization
-│   ├── experiments/        # Scenario comparison runner, comparability gates, presentation
-│   ├── export/             # CSV and JSON trajectory/metric data exporters
-│   ├── metrics/            # Evacuation, crowd density, trajectory, and route check metrics
-│   ├── pedestrian/         # Authoritative PedestrianState, kinematics, and population registry (Person A)
+│   ├── analytics/          # Live analytics pipeline, timeseries charts, and congestion heatmaps (Person B)
+│   ├── datasets/           # Multi-run dataset generation pipeline, manifest, and validation (Pavan)
+│   ├── environment/        # 2D Geometry, Building models, procedural generation, serialization (Pavan)
+│   ├── experiments/        # Scenario comparison runner, comparability gates, presentation (Person B)
+│   ├── export/             # CSV and JSON trajectory/metric data exporters (Person B)
+│   ├── metrics/            # Evacuation, crowd density, trajectory, and route check metrics (Person B)
+│   ├── pedestrian/         # Authoritative PedestrianState, kinematics, and population registry (Pavan)
 │   ├── pedestrians/        # Lightweight pedestrian behavior models (Person B)
-│   ├── prediction/         # SimulationTrajectoryAdapter, constant-velocity predictor, evaluation
-│   ├── simulation/         # SimulationEngine (authoritative & lightweight), clock, movement, events
-│   ├── visualization/      # Pygame app, renderer, Viewport, plus matplotlib plot utilities
+│   ├── population/         # Procedural pedestrian cohort & spawn sampling (Pavan)
+│   ├── prediction/         # SimulationTrajectoryAdapter, constant-velocity predictor, evaluation (Person B)
+│   ├── simulation/         # SimulationEngine (authoritative & lightweight), clock, movement, events (Pavan)
+│   ├── visualization/      # Pygame app, Layout Editor (Phases 1–7), renderer, Viewport, plot utilities (Pavan)
 │   ├── config.py           # Application configuration
 │   └── main.py             # CLI entry point
-└── tests/                  # Automated pytest suite (482 tests across 33 test modules)
+└── tests/                  # Automated pytest suite (752 tests)
 ```
 
 ---
