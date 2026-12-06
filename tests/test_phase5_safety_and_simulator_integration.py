@@ -350,3 +350,57 @@ class TestPhase5SimulatorAndGUIIntegration:
         assert rec.stochastic_prediction is not None
         assert rec.stochastic_prediction.sample_count == 4
         assert rec.safety_result is not None and rec.safety_result.safety_evaluated is True
+
+    def test_trajectron_runtime_factory_errors_and_genuine_execution(self) -> None:
+        from genevac.prediction.trajectron_adapter import TrajectronUpstreamUnavailableError
+
+        # 1. Explicit error when checkpoint_path or checkpoint_epoch is omitted
+        with pytest.raises(ValueError, match="checkpoint_path"):
+            SimulationPredictionService(PredictionRuntimeConfig(enabled=True, model_name="trajectron++"))
+        with pytest.raises(ValueError, match="checkpoint_epoch"):
+            SimulationPredictionService(
+                PredictionRuntimeConfig(enabled=True, model_name="trajectron++", checkpoint_path="nonexistent_dir")
+            )
+        # 2. Explicit error when checkpoint directory/file does not exist (no mocking)
+        with pytest.raises((TrajectronUpstreamUnavailableError, FileNotFoundError)):
+            SimulationPredictionService(
+                PredictionRuntimeConfig(
+                    enabled=True,
+                    model_name="trajectron++",
+                    checkpoint_path="nonexistent_checkpoint_dir_phase5",
+                    checkpoint_epoch=5,
+                )
+            )
+
+        # 3. Genuine runtime integration when upstream repo + checkpoint are present
+        upstream_env = os.environ.get("GENEVAC_TRAJECTRON_REPO")
+        ckpt_dir = Path("data/processed/real_world/checkpoints/eth_trajectron")
+        if upstream_env and (ckpt_dir / "model_registrar-5.pt").is_file():
+            LocalSimulationEngine = _load_local_simulation_engine_cls()
+            b = _make_building_with_obstacle()
+            cfg = PredictionRuntimeConfig(
+                enabled=True,
+                model_name="trajectron++",
+                checkpoint_path=str(ckpt_dir),
+                checkpoint_epoch=5,
+                upstream_repo_path=upstream_env,
+                horizon=12,
+                prediction_interval=0.4,
+                k_samples=5,
+                safety_enabled=True,
+                seed=42,
+            )
+            eng = LocalSimulationEngine(
+                building=b,
+                registry=[PedestrianState(id="p1", position=Point(2.0, 2.0), target_exit_id="exit_east", radius=0.3)],
+                dt=0.1,
+                observation_interval=0.4,
+                prediction_config=cfg,
+            )
+            eng.run_steps(4)
+            rec = eng.latest_predictions["p1"]
+            assert rec.status == "OK"
+            assert rec.stochastic_prediction is not None
+            assert rec.stochastic_prediction.sample_count == 5
+            assert len(rec.raw_prediction.predictions) == 12
+            assert rec.safety_result is not None and rec.safety_result.safety_evaluated is True

@@ -60,6 +60,8 @@ class PredictionRuntimeConfig:
     enabled: bool = False
     model_name: str = "constant_velocity"
     checkpoint_path: Optional[str] = None
+    checkpoint_epoch: Optional[int] = None
+    upstream_repo_path: Optional[str] = None
     horizon: int = 12
     prediction_interval: float = 0.4
     k_samples: int = 20
@@ -109,6 +111,34 @@ def _build_predictor_from_config(config: PredictionRuntimeConfig, resolved_devic
         if config.checkpoint_path:
             return LayoutConditionedMIDPredictor.load_checkpoint(config.checkpoint_path, device=resolved_device)
         return LayoutConditionedMIDPredictor(seed=config.seed)
+    if name in ("trajectron", "trajectron++", "trajectron_pp"):
+        from genevac.prediction.trajectron_adapter import (
+            TrajectronAdapterConfig,
+            TrajectronPredictor,
+        )
+
+        if not config.checkpoint_path:
+            raise ValueError(
+                "Trajectron++ runtime requires checkpoint_path pointing to a ModelRegistrar checkpoint directory."
+            )
+        if config.checkpoint_epoch is None:
+            raise ValueError(
+                "Trajectron++ runtime requires checkpoint_epoch (e.g. checkpoint_epoch=5) to load model_registrar-<epoch>.pt."
+            )
+        tr_cfg = TrajectronAdapterConfig(
+            upstream_repo_path=config.upstream_repo_path,
+            checkpoint_dir=config.checkpoint_path,
+            checkpoint_epoch=int(config.checkpoint_epoch),
+            prediction_horizon=int(config.horizon),
+            prediction_interval=float(config.prediction_interval),
+            device=resolved_device,
+        )
+        return TrajectronPredictor.load_checkpoint(
+            checkpoint_dir=config.checkpoint_path,
+            epoch=int(config.checkpoint_epoch),
+            upstream_repo_path=config.upstream_repo_path,
+            config=tr_cfg,
+        )
     raise ValueError(f"Unsupported prediction runtime model_name: {config.model_name!r}")
 
 
