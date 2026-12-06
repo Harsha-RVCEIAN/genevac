@@ -31,6 +31,7 @@ The project includes an exhaustive technical documentation suite under [`docs/`]
 | **[Simulation Observation Contract](docs/SIMULATION_OBSERVATION_CONTRACT.md)** | Exact snapshot schema, field names, SI units, top-left coordinate frame, and deep immutability. |
 | **[Person B Integration Guide](docs/PERSON_B_INTEGRATION_GUIDE.md)** | Practical snapshot ingestion workflow, constant-velocity baseline predictor example, and FDE evaluation. |
 | **[Visualization Guide](docs/VISUALIZATION_GUIDE.md)** | Pygame top-down display, aspect-ratio preserving viewport, interactive controls, and headless execution. |
+| **[Layout Editor Guide](docs/LAYOUT_EDITOR_GUIDE.md)** | Interactive Pygame Layout Editor: Phases 1–4 (verified) and Phase 5 connection & validation (awaiting manual approval). |
 | **[Known Limitations](docs/KNOWN_LIMITATIONS.md)** | Educational prototype notice, narrow-passage standstills, missing `run_id`, upstream Pygame warning, and flat 2D scope. |
 
 ### Prediction, Analytics & Experiments (Person B)
@@ -73,14 +74,21 @@ PYTHONPATH=src pytest
 PYTHONPATH=src pytest -v
 ```
 
-### 3. Launch Interactive Pygame Simulation (Person A)
+### 3. Launch Interactive Pygame Simulation & Layout Editor (Person A)
 ```bash
+# Simulation Mode (default)
 PYTHONPATH=src python -m genevac.visualization.app
+
+# Layout Editor Mode
+PYTHONPATH=src python -m genevac.visualization.app --mode editor
 ```
-**Keyboard Controls:**
+**Keyboard Controls (Simulation Mode):**
 - **`SPACE`**: Pause / Resume simulation clock and movement.
 - **`R`**: Deterministic reset (re-instantiates fresh population cohort).
-- **`ESC` / `Q`**: Cleanly exit application.
+- **`E` / `S`**: Switch between Editor Mode and Simulation Mode.
+- **`ESC` / `Q`**: Cleanly exit application (`Q` quits in both modes).
+
+See [`docs/LAYOUT_EDITOR_GUIDE.md`](docs/LAYOUT_EDITOR_GUIDE.md) for full Editor Mode capabilities and shortcuts.
 
 ### 4. Run CLI Simulation & Experiments (Person B)
 ```bash

@@ -1,0 +1,63 @@
+{
+  "artifacts": {
+    "events": "events.jsonl",
+    "trajectories": "trajectories.jsonl"
+  },
+  "evacuation_outcome": {
+    "evacuation_rate_pct": 100.0,
+    "first_evacuation_time_sec": 1.5,
+    "is_full_evacuation": true,
+    "last_evacuation_time_sec": 21.6,
+    "mean_evacuation_time_sec": 13.35
+  },
+  "execution": {
+    "sim_duration_sec": 21.6,
+    "status": "SUCCESS",
+    "step_count": 216,
+    "termination_detail": "all_terminal",
+    "termination_reason": "COMPLETED",
+    "wall_clock_time_sec": 0.0793
+  },
+  "full_spec_fingerprint": "1634c3d95df4b2e34193dc4389dce2e8df34926f43517650e49751f408ccea5e",
+  "population_summary": {
+    "active_count": 0,
+    "blocked_count": 0,
+    "evacuated_count": 4,
+    "inactive_count": 0,
+    "initial_count": 4
+  },
+  "run_id": "run_bottleneck_c4_e42_p101_1634c3d95df4b2e3",
+  "specification": {
+    "dt": 0.1,
+    "env_seed": 42,
+    "full_spec_fingerprint": "1634c3d95df4b2e34193dc4389dce2e8df34926f43517650e49751f408ccea5e",
+    "layout": {
+      "family": "bottleneck",
+      "parameters": {
+        "constriction_width": 1.4,
+        "room_height": 12.0,
+        "room_width": 18.0
+      },
+      "variant_name": "narrow"
+    },
+    "observation_interval": 0.4,
+    "pop_seed": 101,
+    "population": {
+      "clearance_margin": 0.1,
+      "count": 4,
+      "exit_strategy": "nearest_reachable",
+      "id_prefix": "ped_c4_",
+      "inter_agent_buffer": 0.05,
+      "placement_strategy": "uniform_random"
+    },
+    "run_id": "run_bottleneck_c4_e42_p101_1634c3d95df4b2e3",
+    "scenario_actions": [],
+    "stopping_condition": {
+      "enable_stall_detection": false,
+      "max_duration_sec": 25.0,
+      "max_steps": 250,
+      "stall_displacement_threshold": 0.05,
+      "stall_window_sec": 30.0
+    }
+  }
+}

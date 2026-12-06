@@ -1,17 +1,20 @@
 """Interactive Pygame application for GenEvac-Sentinel simulation visualization.
 
 Integrates authoritative SimulationEngine with EnvironmentRenderer:
-- Renders building geometry, obstacles, doorways, and exits
+- Renders building geometry, obstacles, doorways, exits, and spawn regions
 - Displays pedestrians at true physical simulation positions with status indicators and ID badges
 - Shows live simulation HUD (time, step, counts, pause status, control hints)
-- Supports interactive controls: [SPACE] pause/resume, [R] deterministic reset, [Q/ESC] quit
+- Supports interactive controls: [SPACE] pause/resume, [R] deterministic reset, [D] toggle debug, [Q/ESC] quit
 - Manages fixed-timestep simulation updates decoupled from frame rate via an accumulator
   with a 5-step catch-up ceiling and wall-clock frame delta clamping.
+- Safe fallback population initialization for arbitrary procedural Building models.
+- Static headless image export option (--export).
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 from collections.abc import Callable
 from pathlib import Path
 import sys
@@ -26,7 +29,27 @@ from genevac.pedestrian.models import PedestrianState, PedestrianStatus
 from genevac.pedestrian.registry import PedestrianRegistry
 from genevac.simulation.engine import SimulationEngine
 from genevac.visualization.coordinates import Viewport
-from genevac.visualization.renderer import EnvironmentRenderer
+from genevac.visualization.editor import AppMode, EditorController
+from genevac.visualization.renderer import EnvironmentRenderer, export_building_render
+
+
+def _is_canonical_building(building: Building) -> bool:
+    """Return True only if the building strictly matches the canonical 4-room educational layout structure."""
+    required_areas = {"room_1", "room_2", "room_3", "room_4", "main_corridor"}
+    required_exits = {"exit_left", "exit_right", "exit_bottom"}
+    area_ids = {a.id for a in building.walkable_areas}
+    exit_ids = {e.id for e in building.exits}
+
+    if not required_areas.issubset(area_ids):
+        return False
+    if not required_exits.issubset(exit_ids):
+        return False
+
+    # Check that dimensions match the canonical 40m x 30m educational facility
+    if abs(building.width - 40.0) > 1.0 or abs(building.height - 30.0) > 1.0:
+        return False
+
+    return True
 
 
 def create_default_pedestrian_cohort() -> list[PedestrianState]:
@@ -119,6 +142,8 @@ class SimulationApp:
         width: int = 1200,
         height: int = 800,
         fps: int = 30,
+        show_debug: bool = False,
+        initial_mode: AppMode | str = AppMode.SIMULATION,
     ) -> None:
         self._dt = dt
         self._observation_interval = observation_interval
@@ -128,13 +153,10 @@ class SimulationApp:
         self._sim_accumulator: float = 0.0
         self._max_catchup_steps: int = 5
         self._max_dt_wall: float = 0.25
-
-        # Configure population factory
-        self._population_factory = (
-            population_factory
-            if population_factory is not None
-            else create_default_pedestrian_cohort
-        )
+        self._show_debug: bool = show_debug
+        self._is_panning: bool = False
+        self._last_pan_pos: Optional[tuple[int, int]] = None
+        self._mode: AppMode = AppMode(initial_mode)
 
         # Resolve building and authoritative engine
         if engine is not None:
@@ -142,10 +164,24 @@ class SimulationApp:
             self._building = engine.building
             self._dt = engine.clock.dt
             self._observation_interval = engine.clock.observation_interval
+            self._population_factory = (
+                population_factory if population_factory is not None else (lambda: [])
+            )
         else:
             self._building = (
                 building if building is not None else create_initial_building()
             )
+            # Safe population factory fallback:
+            # If explicit factory provided, use it.
+            # Else if building is the canonical layout, use default cohort.
+            # Otherwise (procedural layout), safely default to empty cohort to prevent startup crash.
+            if population_factory is not None:
+                self._population_factory = population_factory
+            elif _is_canonical_building(self._building):
+                self._population_factory = create_default_pedestrian_cohort
+            else:
+                self._population_factory = lambda: []
+
             initial_cohort = self._population_factory()
             registry = PedestrianRegistry()
             for ped in initial_cohort:
@@ -158,6 +194,8 @@ class SimulationApp:
             )
 
         # Setup coordinate viewport and renderer
+        if self._mode == AppMode.EDITOR:
+            self._building = copy.deepcopy(self._building)
         self._viewport = Viewport(
             world_width=self._building.width,
             world_height=self._building.height,
@@ -165,8 +203,69 @@ class SimulationApp:
             screen_height=self._height,
         )
         self._renderer = EnvironmentRenderer()
+        self._editor = EditorController(
+            screen_width=self._width,
+            screen_height=self._height,
+            on_switch_to_simulation=lambda: self.set_mode(AppMode.SIMULATION),
+            on_building_loaded=self._on_editor_building_loaded,
+        )
+        self._apply_viewport_mode_margins()
         self._screen: Optional[pygame.Surface] = None
         self._clock: Optional[pygame.time.Clock] = None
+
+    def _on_editor_building_loaded(self, new_building: Building) -> None:
+        """Update working Building, Viewport, and Engine safely when editor loads a layout."""
+        self._building = new_building
+        self._viewport.world_width = new_building.width
+        self._viewport.world_height = new_building.height
+        self._viewport.reset_view()
+        self._engine = SimulationEngine(
+            building=new_building,
+            registry=PedestrianRegistry(),
+            dt=self._dt,
+            observation_interval=self._observation_interval,
+        )
+        self._sim_accumulator = 0.0
+
+    def _apply_viewport_mode_margins(self) -> None:
+        """Configure shared Viewport margins for Simulation Mode vs Editor Mode."""
+        if self._mode == AppMode.EDITOR:
+            self._viewport.left_offset = float(EditorController.TOOLBAR_WIDTH)
+            self._viewport.right_offset = float(EditorController.PROPS_WIDTH)
+            self._viewport.top_offset = float(EditorController.TOP_BAR_HEIGHT)
+            self._viewport.bottom_offset = float(EditorController.STATUS_BAR_HEIGHT)
+            self._viewport.margin = 36.0
+        else:
+            self._viewport.left_offset = 0.0
+            self._viewport.right_offset = 0.0
+            self._viewport.top_offset = 60.0
+            self._viewport.bottom_offset = 50.0
+            self._viewport.margin = 50.0
+        self._viewport.recalculate()
+
+    @property
+    def mode(self) -> AppMode:
+        """Current application mode (SIMULATION or EDITOR)."""
+        return self._mode
+
+    @property
+    def editor(self) -> EditorController:
+        """The Phase 1 layout editor controller."""
+        return self._editor
+
+    def set_mode(self, mode: AppMode | str) -> None:
+        """Switch between Simulation Mode and Editor Mode inside the same window."""
+        target = AppMode(mode)
+        if target == self._mode:
+            return
+        self._mode = target
+        if target == AppMode.EDITOR and self._engine.building is self._building:
+            # Isolate editor working copy from initial engine/caller Building reference
+            self._building = copy.deepcopy(self._building)
+        self._is_panning = False
+        self._last_pan_pos = None
+        self._editor._cancel_drag()
+        self._apply_viewport_mode_margins()
 
     @property
     def engine(self) -> SimulationEngine:
@@ -200,20 +299,24 @@ class SimulationApp:
 
     @property
     def sim_accumulator(self) -> float:
-        """Current unprocessed simulation accumulator time in seconds."""
+        """The current unprocessed simulation time remainder in seconds."""
         return self._sim_accumulator
 
     @property
-    def dt(self) -> float:
-        """Simulation physics timestep in seconds."""
-        return self._dt
+    def show_debug(self) -> bool:
+        """Return True if debug overlay is active."""
+        return self._show_debug
+
+    def toggle_debug(self) -> None:
+        """Toggle debug overlay visibility."""
+        self._show_debug = not self._show_debug
 
     def pause(self) -> None:
-        """Pause simulation stepping."""
+        """Pause simulation physics updates."""
         self._engine.pause()
 
     def resume(self) -> None:
-        """Resume simulation stepping."""
+        """Resume simulation physics updates."""
         self._engine.resume()
 
     def toggle_pause(self) -> None:
@@ -255,7 +358,7 @@ class SimulationApp:
         Returns:
             The number of simulation steps executed in this update (0 to 5).
         """
-        if self._engine.is_paused:
+        if self._mode == AppMode.EDITOR or self._engine.is_paused:
             return 0
 
         clamped_dt = max(0.0, min(dt_wall, self._max_dt_wall))
@@ -278,6 +381,7 @@ class SimulationApp:
                 (self._width, self._height), pygame.RESIZABLE
             )
         self._viewport.update_screen_size(self._width, self._height)
+        self._editor.resize(self._width, self._height)
 
     def handle_event(self, event: pygame.event.Event) -> bool:
         """Handle an individual Pygame event. Returns False if application should quit."""
@@ -285,8 +389,48 @@ class SimulationApp:
             return False
         elif event.type == pygame.VIDEORESIZE:
             self.resize(event.w, event.h)
+            return True
         elif event.type == pygame.KEYDOWN:
-            if event.key in (pygame.K_ESCAPE, pygame.K_q):
+            if event.key == pygame.K_q:
+                return False
+            elif event.key == pygame.K_e:
+                self.set_mode(AppMode.EDITOR)
+                return True
+            elif event.key == pygame.K_s and not (
+                getattr(event, "mod", 0) & (pygame.KMOD_CTRL | pygame.KMOD_META)
+            ):
+                self.set_mode(AppMode.SIMULATION)
+                return True
+            elif event.key == pygame.K_d and self._mode != AppMode.EDITOR:
+                self.toggle_debug()
+                return True
+
+        if self._mode == AppMode.EDITOR:
+            self._editor.handle_event(event, self._building, self._viewport)
+            return True
+
+        # Simulation Mode event handling
+        if event.type == pygame.MOUSEWHEEL:
+            if event.y != 0:
+                cursor_pos = pygame.mouse.get_pos()
+                factor = 1.15 ** float(event.y)
+                self._viewport.zoom_at(factor, cursor_pos)
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button in (1, 2, 3):
+                self._is_panning = True
+                self._last_pan_pos = event.pos
+        elif event.type == pygame.MOUSEMOTION:
+            if self._is_panning and self._last_pan_pos is not None:
+                dx = event.pos[0] - self._last_pan_pos[0]
+                dy = event.pos[1] - self._last_pan_pos[1]
+                self._viewport.pan_by(dx, dy)
+                self._last_pan_pos = event.pos
+        elif event.type == pygame.MOUSEBUTTONUP:
+            if event.button in (1, 2, 3):
+                self._is_panning = False
+                self._last_pan_pos = None
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
                 return False
             elif event.key == pygame.K_SPACE:
                 self.toggle_pause()
@@ -295,11 +439,28 @@ class SimulationApp:
         return True
 
     def render(self, surface: Optional[pygame.Surface] = None) -> None:
-        """Render the current environment and simulation state onto the given surface."""
+        """Render the current environment and simulation/editor state onto the given surface."""
         target = surface if surface is not None else self._screen
         if target is None:
             raise RuntimeError("Cannot render without a target surface or initialized display")
-        self._renderer.draw(target, self._building, self._viewport, engine=self._engine)
+        if self._mode == AppMode.EDITOR:
+            self._viewport.world_width = self._building.width
+            self._viewport.world_height = self._building.height
+            self._editor.render(
+                target,
+                self._building,
+                self._viewport,
+                self._renderer,
+                show_debug=self._show_debug,
+            )
+            return
+        self._renderer.draw(
+            target,
+            self._building,
+            self._viewport,
+            engine=self._engine,
+            show_debug=self._show_debug,
+        )
 
     def run(self, max_frames: Optional[int] = None) -> None:
         """Execute the Pygame application main loop."""
@@ -348,8 +509,15 @@ def run_app(
     height: int = 800,
     dt: float = 0.1,
     max_frames: Optional[int] = None,
-) -> None:
-    """Run the Pygame visualization window for a Building environment with simulation integration."""
+    show_debug: bool = False,
+    export_path: Optional[str | Path] = None,
+    mode: str = "simulation",
+) -> Optional[Path]:
+    """Run the Pygame visualization window for a Building environment with simulation integration.
+
+    If export_path is provided, renders a single frame to the specified image file and returns its Path
+    without initializing a display window or running the main loop.
+    """
     # Resolve building model
     if building is None:
         if json_path is not None:
@@ -357,12 +525,30 @@ def run_app(
         else:
             building = create_initial_building()
 
+    if export_path is not None:
+        registry = None
+        if population_factory is not None:
+            registry = PedestrianRegistry()
+            for ped in population_factory():
+                registry.register(ped)
+        return export_building_render(
+            building=building,
+            output_path=export_path,
+            width=width,
+            height=height,
+            registry=registry,
+            show_debug=show_debug,
+            overwrite=True,
+        )
+
     app = SimulationApp(
         building=building,
         population_factory=population_factory,
         width=width,
         height=height,
         dt=dt,
+        show_debug=show_debug,
+        initial_mode=mode,
     )
 
     try:
@@ -370,6 +556,7 @@ def run_app(
     finally:
         if pygame.get_init():
             pygame.quit()
+    return None
 
 
 def main() -> None:
@@ -401,11 +588,37 @@ def main() -> None:
         default=0.1,
         help="Simulation physics timestep in seconds (default: 0.1).",
     )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Enable debug overlay showing exit clearance buffers, obstacle IDs, and route waypoints.",
+    )
+    parser.add_argument(
+        "--export",
+        type=str,
+        default=None,
+        help="Export a static 2D image render to the specified file path (e.g., render.png) and exit.",
+    )
+    parser.add_argument(
+        "--mode",
+        type=str,
+        choices=["simulation", "editor"],
+        default="simulation",
+        help="Initial application mode: 'simulation' (default) or 'editor'.",
+    )
 
     args = parser.parse_args()
 
     try:
-        run_app(json_path=args.json, width=args.width, height=args.height, dt=args.dt)
+        run_app(
+            json_path=args.json,
+            width=args.width,
+            height=args.height,
+            dt=args.dt,
+            show_debug=args.debug,
+            export_path=args.export,
+            mode=args.mode,
+        )
     except Exception as err:
         print(f"Error launching visualization: {err}", file=sys.stderr)
         sys.exit(1)

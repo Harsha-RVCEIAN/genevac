@@ -95,13 +95,16 @@ graph TD
 
 ### 2.4 `genevac.visualization`
 
-- **Responsibility**: Interactive Pygame display, aspect-ratio preserving viewport projection, simulation rendering, and user controls.
+- **Responsibility**: Interactive Pygame display, aspect-ratio preserving viewport projection, simulation rendering, interactive Layout Editor, and user controls.
 - **Key Classes**:
-  - `Viewport`: Maps continuous world coordinates (metres) to screen pixels with aspect-ratio preservation, uniform margins, and center alignment.
-  - `EnvironmentRenderer`: Pygame renderer drawing floors, walls, doorways, obstacles, exits, pedestrian discs, and HUD overlay. Strictly read-only; never mutates simulation state.
-  - `SimulationApp`: Main application loop integrating `SimulationEngine` and `EnvironmentRenderer` with decoupled fixed-timestep accumulator, catch-up ceiling (5 steps/frame), pause/resume, and reset.
+  - `Viewport`: Maps continuous world coordinates (metres) to screen pixels with aspect-ratio preservation, uniform margins, and center alignment, plus interactive zoom and pan.
+  - `EnvironmentRenderer`: Pygame renderer drawing floors, walls, doorways, obstacles, exits (open/closed), spawn regions, pedestrian discs, route overlays, and HUD. Strictly read-only; never mutates simulation state.
+  - `SimulationApp`: Main application loop supporting `AppMode.SIMULATION` (decoupled fixed-timestep accumulator, catch-up ceiling 5 steps/frame, pause/resume, reset) and `AppMode.EDITOR` (delegating to `EditorController`).
+  - `EditorController` (`editor.py`): Manages Editor Mode toolbar, properties panel, layout loading, selection, move/rotate/resize, manual drawing, composition palette, temporary staging (`StagedGroup`), deletion, universal scaling, and Phase 5 `Connect` tool.
+  - **Composition Module (`composition.py`)**: `PaletteItem`, `CompositionGroup`, `StagedGroup`, `scale_composition_group()`, `scale_building_layout()`, `extract_structural_group()`, `remap_group_ids_for_staging()`, `validate_staged_group()`, and `compose_group_into_building()`.
+  - **Connection Module (`connection.py`, Phase 5 — awaiting manual approval)**: `ConnectEndpoint`, `ConnectionPlan`, `plan_connection()`, `_split_walls_around_opening()`, and `execute_connection()` reusing `GeometryComposer` and `Building.validate()` / `LayoutValidator`.
 - **Key Functions**:
-  - `run_app(building, json_path, population_factory, width, height, dt, max_frames)`: Entry point launching the visualizer.
+  - `run_app(building, json_path, population_factory, width, height, dt, show_debug, export_path, mode)`: Entry point launching the visualizer/editor.
 - **Dependencies**: Standard library, `pygame>=2.6.0`, `genevac.environment`, `genevac.pedestrian`, `genevac.simulation`.
 
 ---

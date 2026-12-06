@@ -61,10 +61,11 @@ Renders the complete architectural scene and simulation actors using a curated h
 - **Simulation HUD**: Top banner displaying real-time metrics (Elapsed Time, Timestep, Step Counter, Active/Evacuated/Blocked counts, and Engine Status).
 
 ### 2.3 Simulation Application (`app.py`)
-The interactive orchestrator managing the Pygame lifecycle, event pump, wall-clock timing, and simulation execution:
+The interactive orchestrator managing the Pygame lifecycle, event pump, wall-clock timing, simulation execution, and mode switching (`AppMode.SIMULATION` / `AppMode.EDITOR`):
 - **Stepping**: Drives physics advances by invoking `engine.step()` inside the fixed-timestep accumulator loop.
 - **Pause & Resume**: Intercepts keyboard events (`SPACE`) to halt/resume the fixed-timestep accumulation without losing residual delta time.
-- **Deterministic Reset**: Intercepts keyboard events (`R`) to instantiate fresh, unmutated pedestrian states via `_population_factory()` and reinitialize a clean `SimulationEngine` instance.
+- **Deterministic Reset**: Intercepts keyboard events (`R` in Simulation Mode) to instantiate fresh, unmutated pedestrian states via `_population_factory()` and reinitialize a clean `SimulationEngine` instance.
+- **Mode Switching**: Press `E` to enter Layout Editor Mode or `S` to return to Simulation Mode (or launch directly with `--mode editor`). See [`docs/LAYOUT_EDITOR_GUIDE.md`](LAYOUT_EDITOR_GUIDE.md) for Editor Mode details.
 - **Read-Only Rendering Invocation**: Passes the engine state to `EnvironmentRenderer.render()` for display on the Pygame surface.
 
 ---
@@ -95,8 +96,12 @@ When running the interactive visualization window:
 | :--- | :--- | :--- |
 | `SPACE` | **Pause / Resume** | Toggles simulation clock stepping on/off. HUD updates to display `PAUSED`. |
 | `R` | **Reset Simulation** | Re-instantiates a fresh population cohort via `population_factory` and resets the engine deterministically to step 0. |
+| `D` | **Debug Overlay** | Toggles debug overlay (exit clearance, obstacle IDs, route waypoints) in Simulation Mode. |
+| `E` / `S` | **Switch Mode** | `E` switches to Layout Editor Mode; `S` switches back to Simulation Mode. |
 | `ESC` / `Q` | **Quit** | Gracefully closes the Pygame window and terminates the application. |
 | Window Close | **Quit** | Closes the application via standard OS window close button. |
+
+For Editor Mode shortcuts and tools, see **[LAYOUT_EDITOR_GUIDE.md](LAYOUT_EDITOR_GUIDE.md)**.
 
 ---
 
@@ -115,6 +120,9 @@ Run the simulation visualization using the virtual environment Python:
 
 # Launch with a custom building JSON model
 .venv/bin/python3 -m genevac.visualization.app --json path/to/building.json
+
+# Launch directly in Layout Editor Mode
+.venv/bin/python3 -m genevac.visualization.app --mode editor
 ```
 
 ### 5.2 Headless Execution (Automated Testing / CI)

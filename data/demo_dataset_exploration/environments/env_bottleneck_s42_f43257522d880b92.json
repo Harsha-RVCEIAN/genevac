@@ -1,0 +1,180 @@
+{
+  "building": {
+    "doorways": [
+      {
+        "connected_area_ids": [
+          "room_origin",
+          "room_egress"
+        ],
+        "id": "door_constriction",
+        "segment": {
+          "end": {
+            "x": 18.0,
+            "y": 6.7
+          },
+          "start": {
+            "x": 18.0,
+            "y": 5.3
+          }
+        },
+        "width": 1.4
+      }
+    ],
+    "exits": [
+      {
+        "boundary": "right",
+        "connected_area_id": "room_egress",
+        "id": "exit_egress",
+        "is_open": true,
+        "segment": {
+          "end": {
+            "x": 36.0,
+            "y": 7.0
+          },
+          "start": {
+            "x": 36.0,
+            "y": 5.0
+          }
+        },
+        "width": 2.0
+      }
+    ],
+    "height": 12.0,
+    "id": "bldg_bottleneck_narrow_s42",
+    "obstacles": [],
+    "schema_version": "1.0",
+    "walkable_areas": [
+      {
+        "area_type": "room",
+        "bounds": {
+          "height": 12.0,
+          "width": 18.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        "connected_area_ids": [
+          "room_egress"
+        ],
+        "id": "room_origin"
+      },
+      {
+        "area_type": "room",
+        "bounds": {
+          "height": 12.0,
+          "width": 18.0,
+          "x": 18.0,
+          "y": 0.0
+        },
+        "connected_area_ids": [
+          "room_origin"
+        ],
+        "id": "room_egress"
+      }
+    ],
+    "walls": [
+      {
+        "alignment": "positive",
+        "end": {
+          "x": 36.0,
+          "y": 0.0
+        },
+        "id": "wall_ext_top_0",
+        "start": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "negative",
+        "end": {
+          "x": 36.0,
+          "y": 12.0
+        },
+        "id": "wall_ext_bottom_1",
+        "start": {
+          "x": 0.0,
+          "y": 12.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "positive",
+        "end": {
+          "x": 0.0,
+          "y": 12.0
+        },
+        "id": "wall_ext_left_2",
+        "start": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "negative",
+        "end": {
+          "x": 36.0,
+          "y": 5.0
+        },
+        "id": "wall_ext_right_3",
+        "start": {
+          "x": 36.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "negative",
+        "end": {
+          "x": 36.0,
+          "y": 12.0
+        },
+        "id": "wall_ext_right_4",
+        "start": {
+          "x": 36.0,
+          "y": 7.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "center",
+        "end": {
+          "x": 18.0,
+          "y": 5.3
+        },
+        "id": "wall_divider_0",
+        "start": {
+          "x": 18.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "interior"
+      },
+      {
+        "alignment": "center",
+        "end": {
+          "x": 18.0,
+          "y": 12.0
+        },
+        "id": "wall_divider_1",
+        "start": {
+          "x": 18.0,
+          "y": 6.7
+        },
+        "thickness": 0.2,
+        "wall_type": "interior"
+      }
+    ],
+    "width": 36.0
+  },
+  "env_id": "env_bottleneck_s42_f43257522d880b92",
+  "env_seed": 42,
+  "fingerprint": "f43257522d880b92371ee81b30098eb3d4c90e4e1750320dbd031f24d6d48f62",
+  "layout_family": "bottleneck"
+}

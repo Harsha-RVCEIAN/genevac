@@ -410,3 +410,107 @@ def test_building_validation_invoked_on_deserialized_wall_blocking_exit():
 
     with pytest.raises(ValueError, match="opening is covered by solid wall"):
         building_from_dict(data)
+
+
+# ---------------------------------------------------------------------------
+# Metadata and SpawnRegion Serialization Tests
+# ---------------------------------------------------------------------------
+
+def test_building_metadata_serialization_round_trip(tmp_path: Path):
+    """Verify arbitrary JSON-compatible metadata round-trips through dictionary and file serialization."""
+    from genevac.environment.models import SpawnRegion
+
+    orig = create_initial_building()
+    orig.metadata = {
+        "generator": "MultiRoomGenerator",
+        "seed": 999,
+        "parameters": {"num_rooms": 4, "flanking": True, "tolerance": 0.001},
+        "tags": ["benchmark", "evacuation", "test_v1"],
+    }
+
+    # Dict round-trip
+    data = building_to_dict(orig)
+    assert "metadata" in data
+    assert data["metadata"]["seed"] == 999
+    assert data["metadata"]["tags"] == ["benchmark", "evacuation", "test_v1"]
+
+    recon = building_from_dict(data)
+    assert recon.metadata == orig.metadata
+
+    # File round-trip
+    f_path = tmp_path / "b_meta.json"
+    save_building(orig, f_path)
+    loaded = load_building(f_path)
+    assert loaded.metadata == orig.metadata
+
+
+def test_building_spawn_region_serialization_round_trip(tmp_path: Path):
+    """Verify SpawnRegions serialize and deserialize with full attribute preservation."""
+    from genevac.environment.models import SpawnRegion
+
+    orig = create_initial_building()
+    sr1 = SpawnRegion(
+        id="spawn_room1",
+        bounds=Rectangle(2.0, 2.0, 5.0, 5.0),
+        walkable_area_id="room_1",
+        weight=1.5,
+    )
+    sr2 = SpawnRegion(
+        id="spawn_room3",
+        bounds=Rectangle(2.0, 18.0, 6.0, 4.0),
+        walkable_area_id="room_3",
+        weight=2.0,
+    )
+    orig.spawn_regions.extend([sr1, sr2])
+
+    data = building_to_dict(orig)
+    assert "spawn_regions" in data
+    assert len(data["spawn_regions"]) == 2
+    assert data["spawn_regions"][0]["id"] == "spawn_room1"
+    assert data["spawn_regions"][0]["weight"] == 1.5
+
+    recon = building_from_dict(data)
+    assert len(recon.spawn_regions) == 2
+    r_sr1 = recon.get_spawn_region("spawn_room1")
+    assert r_sr1 is not None
+    assert r_sr1.walkable_area_id == "room_1"
+    assert r_sr1.weight == 1.5
+    assert r_sr1.bounds.x == pytest.approx(2.0)
+    assert r_sr1.bounds.y == pytest.approx(2.0)
+
+    # File round-trip
+    f_path = tmp_path / "b_spawn.json"
+    save_building(orig, f_path)
+    loaded = load_building(f_path)
+    assert len(loaded.spawn_regions) == 2
+    assert loaded.get_spawn_region("spawn_room3") is not None
+
+
+def test_deserialization_backward_compatibility_without_metadata_or_spawn_regions():
+    """Verify JSON files without 'metadata' or 'spawn_regions' keys deserialize cleanly with defaults."""
+    data = building_to_dict(create_initial_building())
+    # Delete metadata and spawn_regions keys simulating legacy v1.0 JSON files
+    data.pop("metadata", None)
+    data.pop("spawn_regions", None)
+
+    loaded = building_from_dict(data)
+    assert loaded.metadata == {}
+    assert loaded.spawn_regions == []
+    assert loaded.id == "building_main"
+
+
+def test_deserialization_reject_invalid_metadata_type():
+    """Verify deserialization rejects non-dict metadata."""
+    data = building_to_dict(create_initial_building())
+    data["metadata"] = "not_a_dictionary"
+    with pytest.raises(TypeError, match="Field 'metadata' must be a dict"):
+        building_from_dict(data)
+
+
+def test_deserialization_reject_invalid_spawn_region():
+    """Verify deserialization rejects malformed spawn region data."""
+    data = building_to_dict(create_initial_building())
+    data["spawn_regions"] = [{"id": "bad_sr"}]  # Missing bounds and walkable_area_id
+    with pytest.raises(ValueError, match="missing 'bounds'"):
+        building_from_dict(data)
+

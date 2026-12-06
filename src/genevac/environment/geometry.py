@@ -318,3 +318,13 @@ def segment_intersects_rect(seg: LineSegment, rect: Rectangle, eps: float = 1e-6
             return max(rect.top, seg_min_y) < min(rect.bottom, seg_max_y) - eps
 
     return False
+
+
+def rectangles_intersect(r1: Rectangle, r2: Rectangle, eps: float = 1e-6) -> bool:
+    """Check if two axis-aligned rectangles have strictly positive 2D area intersection (more than touching)."""
+    return not (
+        r1.right <= r2.left + eps
+        or r1.left >= r2.right - eps
+        or r1.bottom <= r2.top + eps
+        or r1.top >= r2.bottom - eps
+    )

@@ -24,15 +24,25 @@ class Viewport:
     margin: float = 50.0
     top_offset: float = 60.0  # Room for title bar / header info
     bottom_offset: float = 50.0  # Room for bottom legend
+    left_offset: float = 0.0  # Optional left panel (e.g., editor toolbar)
+    right_offset: float = 0.0  # Optional right panel (e.g., editor properties)
+    zoom: float = 1.0
+    pan_x: float = 0.0
+    pan_y: float = 0.0
 
     def __post_init__(self) -> None:
         if self.world_width <= 0 or self.world_height <= 0:
             raise ValueError("World dimensions must be strictly positive")
+        if self.zoom <= 0:
+            raise ValueError("Zoom factor must be strictly positive")
         self.recalculate()
 
     def recalculate(self) -> None:
-        """Recalculate scale factor and centering offsets based on screen dimensions."""
-        avail_w = max(10.0, float(self.screen_width) - 2.0 * self.margin)
+        """Recalculate scale factor and centering offsets based on screen dimensions, zoom, and pan."""
+        avail_w = max(
+            10.0,
+            float(self.screen_width) - self.left_offset - self.right_offset - 2.0 * self.margin,
+        )
         avail_h = max(
             10.0,
             float(self.screen_height) - self.margin - self.top_offset - self.bottom_offset,
@@ -42,15 +52,48 @@ class Viewport:
         scale_y = avail_h / self.world_height
 
         # Strict uniform scale factor preserves world aspect ratio without distortion
-        self.scale = min(scale_x, scale_y)
+        base_scale = min(scale_x, scale_y)
+        self.scale = base_scale * self.zoom
 
         # Rendered building dimensions in screen pixels
         self.building_px_w = self.world_width * self.scale
         self.building_px_h = self.world_height * self.scale
 
-        # Center building within the drawable area
-        self.offset_x = self.margin + (avail_w - self.building_px_w) / 2.0
-        self.offset_y = self.top_offset + (avail_h - self.building_px_h) / 2.0
+        # Base centered offsets at zoom=1.0, plus user pan offset
+        self._base_offset_x = self.left_offset + self.margin + (avail_w - self.world_width * base_scale) / 2.0
+        self._base_offset_y = self.top_offset + (avail_h - self.world_height * base_scale) / 2.0
+        self.offset_x = self._base_offset_x + self.pan_x
+        self.offset_y = self._base_offset_y + self.pan_y
+
+    def zoom_at(
+        self,
+        factor: float,
+        screen_point: tuple[float, float],
+        min_zoom: float = 0.25,
+        max_zoom: float = 10.0,
+    ) -> None:
+        """Zoom the viewport by `factor` keeping `screen_point` anchored to the same world point."""
+        if factor <= 0:
+            return
+        world_pt = self.screen_to_world_point(screen_point)
+        self.zoom = max(min_zoom, min(max_zoom, self.zoom * float(factor)))
+        self.recalculate()
+        self.pan_x = float(screen_point[0]) - self._base_offset_x - world_pt.x * self.scale
+        self.pan_y = float(screen_point[1]) - self._base_offset_y - world_pt.y * self.scale
+        self.recalculate()
+
+    def pan_by(self, dx: float, dy: float) -> None:
+        """Pan the viewport by (dx, dy) screen pixels."""
+        self.pan_x += float(dx)
+        self.pan_y += float(dy)
+        self.recalculate()
+
+    def reset_view(self) -> None:
+        """Reset zoom and pan to default centered fit."""
+        self.zoom = 1.0
+        self.pan_x = 0.0
+        self.pan_y = 0.0
+        self.recalculate()
 
     def update_screen_size(self, width: int, height: int) -> None:
         """Update screen size and recompute scale and offsets."""

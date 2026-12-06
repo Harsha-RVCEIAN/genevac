@@ -838,3 +838,25 @@ SESSION HISTORY & LOG ENTRIES:
   * Interactive / Headless App: Verified with `SDL_VIDEODRIVER=dummy`.
   * CLI & Scripts: Verified `main.py --help`, `run_simulation.py --help`, `run_experiments.py`, and `evaluate_predictions.py`.
   * Examples: Verified `examples/person_b_integration_demo.py` execution (FDE = 0.000m).
+
+[2026-12-06 16:35:00 IST] - Pygame Layout Editor Development (Phases 1–5) & Documentation Update
+- Status Summary:
+  * Phase 1 (Editor Foundation): Implemented & manually verified (`editor.py`, `app.py`, `coordinates.py`, `tests/test_editor_phase1.py`).
+  * Phase 2 (Layout Loading, Selection & Manipulation): Implemented & manually verified (`tests/test_editor_phase2.py`).
+  * Phase 3 (Manual Drawing — Rooms, Corridors, Walls, Obstacles + Corridor Direction/Tolerance Fixes): Implemented & manually verified (`tests/test_editor_phase3.py`).
+  * Phase 4 (Composition Palette, Multi-Layout StagedGroup Staging, Delete, Universal Resizing & 8-Handle Scaling): Implemented & manually verified (`src/genevac/visualization/composition.py`, `editor.py`, `tests/test_editor_phase4.py`).
+  * Phase 5 (Component Connection & Geometry Validation — Connect tool, shared boundary doorways, wall splitting, bridge corridors, staged-to-staged & staged-to-committed merging, rollback): Implemented (`src/genevac/visualization/connection.py`, `editor.py`, `tests/test_editor_phase5.py`), awaiting manual desktop approval.
+- Documentation Audit & Updates:
+  * Created `docs/LAYOUT_EDITOR_GUIDE.md` documenting Phases 1–4 (verified), Phase 5 (awaiting manual approval), and exact verified keyboard shortcuts.
+  * Updated `README.md`, `docs/DOCUMENTATION_INDEX.md`, `docs/ARCHITECTURE.md`, `docs/VISUALIZATION_GUIDE.md`, and `PROJECT_LOG.txt`.
+
+[2026-12-06 16:45:00 IST] - Pygame Layout Editor Phase 6: Interactive Exit and Doorway Controls
+- Implemented `src/genevac/visualization/portals.py` and integrated `Add Exit (5)`, `Add Doorway (6)`, `Open/Close (O)`, portal move/resize/delete with confirmation, live valid/invalid previews, and transactional rollback into `src/genevac/visualization/editor.py`.
+- Added `tests/test_editor_phase6.py` (2 passed) and verified full test suite: **742 passed, 0 failed** (`PYTHONPATH=src .venv/bin/pytest -q`).
+- Captured 6 verification screenshots under `manual_verification_editor_phase6_20261206/`.
+- Status: Phase 6 implemented and awaiting manual desktop verification.
+
+[2026-12-06 16:58:00 IST] - Pygame Layout Editor Phase 6.5 & Phase 7
+- Phase 6.5 (Automatic Wall Generation): Implemented `src/genevac/visualization/auto_walls.py`, `Auto Walls (A)` toggle, and `tests/test_editor_phase6_5.py`; verified 745 passed.
+- Phase 7 (Save & Load Custom Layouts): Implemented `src/genevac/visualization/layout_io.py`, Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`), Load (`L` / `Ctrl+O`), Save/Discard/Cancel unsaved-changes guard, and `tests/test_editor_phase7.py`.
+- Updated `docs/LAYOUT_EDITOR_GUIDE.md` and `PROJECT_LOG.txt` (Phase 7 marked awaiting manual verification).

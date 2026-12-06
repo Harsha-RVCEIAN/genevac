@@ -19,6 +19,7 @@ from genevac.environment.models import (
     Doorway,
     Exit,
     Obstacle,
+    SpawnRegion,
     WalkableArea,
 )
 from genevac.environment.serialization import (
@@ -28,6 +29,8 @@ from genevac.environment.serialization import (
     building_to_dict,
     load_building,
     save_building,
+    spawn_region_from_dict,
+    spawn_region_to_dict,
 )
 
 __all__ = [
@@ -41,6 +44,7 @@ __all__ = [
     "Doorway",
     "Obstacle",
     "Exit",
+    "SpawnRegion",
     "Building",
     "EnvironmentMap",
     "create_initial_building",
@@ -50,4 +54,6 @@ __all__ = [
     "building_from_dict",
     "save_building",
     "load_building",
+    "spawn_region_to_dict",
+    "spawn_region_from_dict",
 ]

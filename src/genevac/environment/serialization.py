@@ -24,6 +24,7 @@ from genevac.environment.models import (
     Doorway,
     Exit,
     Obstacle,
+    SpawnRegion,
     WalkableArea,
 )
 
@@ -306,12 +307,46 @@ def exit_from_dict(data: Any) -> Exit:
     )
 
 
+def spawn_region_to_dict(sr: SpawnRegion) -> dict[str, Any]:
+    """Serialize a SpawnRegion to a dictionary."""
+    return {
+        "id": sr.id,
+        "bounds": rectangle_to_dict(sr.bounds),
+        "walkable_area_id": sr.walkable_area_id,
+        "weight": sr.weight,
+    }
+
+
+def spawn_region_from_dict(data: Any) -> SpawnRegion:
+    """Deserialize a SpawnRegion from a dictionary."""
+    if not isinstance(data, dict):
+        raise TypeError(f"Expected dict for spawn region, got {type(data).__name__}")
+    if "id" not in data:
+        raise ValueError(f"Missing required field 'id' in spawn region: {data!r}")
+    sr_id = str(data["id"])
+    if not sr_id:
+        raise ValueError(f"SpawnRegion ID must not be empty: {data!r}")
+
+    if "bounds" not in data:
+        raise ValueError(f"Spawn region '{sr_id}' missing 'bounds'")
+    bounds = rectangle_from_dict(data["bounds"], context=f"spawn_region '{sr_id}'.bounds")
+
+    if "walkable_area_id" not in data:
+        raise ValueError(f"Spawn region '{sr_id}' missing 'walkable_area_id'")
+    walkable_area_id = str(data["walkable_area_id"])
+    if not walkable_area_id:
+        raise ValueError(f"walkable_area_id in spawn region '{sr_id}' must not be empty")
+
+    weight = float(data.get("weight", 1.0))
+    return SpawnRegion(id=sr_id, bounds=bounds, walkable_area_id=walkable_area_id, weight=weight)
+
+
 def building_to_dict(building: Building) -> dict[str, Any]:
     """Serialize an entire Building instance to a JSON-compatible dictionary."""
     if not isinstance(building, Building):
         raise TypeError(f"Expected Building instance, got {type(building).__name__}")
 
-    return {
+    data: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "id": building.id,
         "width": building.width,
@@ -321,7 +356,10 @@ def building_to_dict(building: Building) -> dict[str, Any]:
         "exits": [exit_to_dict(e) for e in building.exits],
         "walls": [wall_to_dict(w) for w in building.walls],
         "obstacles": [obstacle_to_dict(o) for o in building.obstacles],
+        "spawn_regions": [spawn_region_to_dict(s) for s in building.spawn_regions],
+        "metadata": dict(building.metadata),
     }
+    return data
 
 
 def building_from_dict(data: Any) -> Building:
@@ -387,6 +425,16 @@ def building_from_dict(data: Any) -> Building:
         raise TypeError("Field 'obstacles' must be a list")
     obstacles = [obstacle_from_dict(o) for o in obstacles_data]
 
+    spawn_regions_data = b_data.get("spawn_regions", [])
+    if not isinstance(spawn_regions_data, list):
+        raise TypeError("Field 'spawn_regions' must be a list")
+    spawn_regions = [spawn_region_from_dict(s) for s in spawn_regions_data]
+
+    metadata_data = b_data.get("metadata", {})
+    if not isinstance(metadata_data, dict):
+        raise TypeError("Field 'metadata' must be a dict")
+    metadata = dict(metadata_data)
+
     # Construct and validate Building instance
     # Note: Building.__post_init__() calls self.validate() automatically.
     return Building(
@@ -398,6 +446,8 @@ def building_from_dict(data: Any) -> Building:
         obstacles=obstacles,
         exits=exits,
         doorways=doorways,
+        spawn_regions=spawn_regions,
+        metadata=metadata,
     )
 
 

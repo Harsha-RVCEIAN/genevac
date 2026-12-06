@@ -16,6 +16,7 @@ This index organizes all architecture specifications, domain models, simulation 
 | **[SIMULATION_ENGINE.md](SIMULATION_ENGINE.md)** | Simulation Engineers | Simulation clock, lifecycle, 17-angle deflection kinematics, A* navigation, and exit crossing dynamics. |
 | **[PEDESTRIAN_MODEL.md](PEDESTRIAN_MODEL.md)** | Simulation & ML Engineers | Pedestrian domain models, physical radius, status lifecycle transitions, FIFO trajectory history, and population registry. |
 | **[VISUALIZATION_GUIDE.md](VISUALIZATION_GUIDE.md)** | UI Developers & Users | Pygame visualization app, viewport coordinate scaling, interactive keybindings, rendering layers, and headless testing. |
+| **[LAYOUT_EDITOR_GUIDE.md](LAYOUT_EDITOR_GUIDE.md)** | UI Developers & Layout Authors | Pygame Layout Editor Phases 1–4 (verified) and Phase 5 connections/validation (awaiting manual approval), plus verified shortcuts. |
 | **[SIMULATION_OBSERVATION_CONTRACT.md](SIMULATION_OBSERVATION_CONTRACT.md)** | Person B & Integration Engineers | Complete schema specification for observation snapshots, field definitions, SI units, and immutability guarantees. |
 | **[PERSON_B_INTEGRATION_GUIDE.md](PERSON_B_INTEGRATION_GUIDE.md)** | Person B (Prediction / AI Engineers) | Integration workflow, observation ingestion examples, baseline predictor sample script, and integration checklist. |
 | **[PERSON_B_HANDOVER.md](PERSON_B_HANDOVER.md)** | Person B & Technical Leads | Authoritative handover package: ownership boundaries, exact verified snapshot contract, runnable blueprint, evaluation guidelines, and verification commands. |
@@ -42,5 +43,6 @@ Begin with:
 ### For Visualization & Testing Engineers
 Begin with:
 1. **[VISUALIZATION_GUIDE.md](VISUALIZATION_GUIDE.md)** — Running GUI visualization, keybindings, and headless testing modes.
-2. **[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)** — Accepted edge-case behaviors and test fixture guidelines.
+2. **[LAYOUT_EDITOR_GUIDE.md](LAYOUT_EDITOR_GUIDE.md)** — Interactive Pygame Layout Editor workflow, composition staging, scaling, connections, and shortcuts.
+3. **[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)** — Accepted edge-case behaviors and test fixture guidelines.
 

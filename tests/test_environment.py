@@ -825,3 +825,128 @@ def test_initial_building_graph_connectivity_and_exit_access():
     # 2. Verify all three exits connect to areas within this connected component
     for ex in b.exits:
         assert ex.connected_area_id in visited
+
+
+# ---------------------------------------------------------------------------
+# SpawnRegion and Building Metadata Tests
+# ---------------------------------------------------------------------------
+
+def test_spawn_region_construction_and_validation():
+    """Verify SpawnRegion construction, property access, and attachment to Building."""
+    from genevac.environment.models import SpawnRegion
+
+    sr = SpawnRegion(
+        id="spawn_nw",
+        bounds=Rectangle(1.0, 1.0, 5.0, 5.0),
+        walkable_area_id="room_1",
+        weight=2.5,
+    )
+    assert sr.id == "spawn_nw"
+    assert sr.bounds.left == 1.0
+    assert sr.bounds.width == 5.0
+    assert sr.walkable_area_id == "room_1"
+    assert sr.weight == 2.5
+
+    # Attach to valid building
+    b = create_initial_building()
+    b.spawn_regions.append(sr)
+    b.validate()
+    assert b.get_spawn_region("spawn_nw") == sr
+    assert b.get_spawn_region("non_existent") is None
+
+
+def test_spawn_region_outside_building_rejected():
+    """Verify Building.validate() rejects a spawn region protruding past outer boundaries."""
+    from genevac.environment.models import SpawnRegion
+
+    b = create_initial_building()
+    bad_sr = SpawnRegion(
+        id="spawn_out",
+        bounds=Rectangle(38.0, 1.0, 5.0, 5.0),  # Right edge = 43.0 > 40.0
+        walkable_area_id="room_2",
+    )
+    b.spawn_regions.append(bad_sr)
+    with pytest.raises(ValueError, match="extends outside building bounds"):
+        b.validate()
+
+
+def test_spawn_region_outside_walkable_area_rejected():
+    """Verify Building.validate() rejects a spawn region that spills outside its assigned room."""
+    from genevac.environment.models import SpawnRegion
+
+    b = create_initial_building()
+    # room_1 is [0, 20] x [0, 13.5]
+    bad_sr = SpawnRegion(
+        id="spawn_cross",
+        bounds=Rectangle(15.0, 10.0, 10.0, 5.0),  # x max = 25.0 > room_1 right (20.0)
+        walkable_area_id="room_1",
+    )
+    b.spawn_regions.append(bad_sr)
+    with pytest.raises(ValueError, match="extend outside associated walkable area"):
+        b.validate()
+
+
+def test_spawn_region_duplicate_id_rejected():
+    """Verify Building.validate() rejects duplicate spawn region IDs or collision with other IDs."""
+    from genevac.environment.models import SpawnRegion
+
+    b = create_initial_building()
+    # Duplicate ID colliding with existing room ID
+    bad_sr = SpawnRegion(
+        id="room_1",
+        bounds=Rectangle(2.0, 2.0, 4.0, 4.0),
+        walkable_area_id="room_1",
+    )
+    b.spawn_regions.append(bad_sr)
+    with pytest.raises(ValueError, match="Duplicate ID 'room_1' reused across building components"):
+        b.validate()
+
+
+def test_building_metadata_default_and_custom():
+    """Verify default empty metadata and custom metadata storage."""
+    b_default = create_initial_building()
+    assert b_default.metadata == {}
+
+    b_meta = Building(
+        id="b_meta",
+        width=20.0,
+        height=20.0,
+        walkable_areas=[
+            WalkableArea(id="main", bounds=Rectangle(0.0, 0.0, 20.0, 20.0), connected_area_ids=[]),
+        ],
+        exits=[
+            Exit(id="ex", boundary="left", segment=LineSegment(Point(0.0, 8.0), Point(0.0, 12.0)), width=4.0, connected_area_id="main"),
+        ],
+        metadata={"provenance": "procedural", "seed": 42, "algorithm": "grid"},
+    )
+    assert b_meta.metadata["provenance"] == "procedural"
+    assert b_meta.metadata["seed"] == 42
+
+
+def test_spawn_region_invalid_weight_rejected():
+    """Verify SpawnRegion rejects zero or negative weights."""
+    from genevac.environment.models import SpawnRegion
+
+    with pytest.raises(ValueError, match="weight must be strictly positive"):
+        SpawnRegion(id="sr_bad_w0", bounds=Rectangle(0.0, 0.0, 5.0, 5.0), walkable_area_id="r1", weight=0.0)
+
+    with pytest.raises(ValueError, match="weight must be strictly positive"):
+        SpawnRegion(id="sr_bad_neg", bounds=Rectangle(0.0, 0.0, 5.0, 5.0), walkable_area_id="r1", weight=-1.5)
+
+
+def test_spawn_region_invalid_bounds_type_rejected():
+    """Verify SpawnRegion requires a Rectangle for bounds."""
+    from genevac.environment.models import SpawnRegion
+
+    with pytest.raises(TypeError, match="bounds must be a Rectangle"):
+        SpawnRegion(id="sr_bad_type", bounds=(0.0, 0.0, 5.0, 5.0), walkable_area_id="r1")  # type: ignore
+
+
+def test_building_validate_rejects_corrupted_metadata():
+    """Verify Building.validate() raises TypeError if metadata attribute is mutated to non-dict."""
+    b = create_initial_building()
+    b.metadata = "not_a_dict"  # type: ignore
+    with pytest.raises(TypeError, match="Building metadata must be a dict"):
+        b.validate()
+
+

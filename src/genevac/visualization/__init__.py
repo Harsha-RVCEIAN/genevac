@@ -2,6 +2,7 @@
 
 Provides:
 - 2D Pygame rendering, viewport coordinate conversions, and interactive viewer app (Person A)
+- Headless layout image export to PNG/JPG format (Person A/B)
 - Live trajectory plotting and congestion heatmaps using matplotlib (Person B)
 """
 
@@ -10,7 +11,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from genevac.visualization.coordinates import Viewport
-from genevac.visualization.renderer import EnvironmentRenderer, draw_building
+from genevac.visualization.editor import AppMode, EditorController, EditorTool
+from genevac.visualization.renderer import EnvironmentRenderer, draw_building, export_building_render
 
 
 def run_app(*args, **kwargs):
@@ -42,9 +44,13 @@ def plot_heatmap(density_matrix: np.ndarray, title: str = "Congestion Heatmap") 
 
 
 __all__ = [
+    "AppMode",
+    "EditorController",
+    "EditorTool",
     "Viewport",
     "EnvironmentRenderer",
     "draw_building",
+    "export_building_render",
     "run_app",
     "plot_trajectories",
     "plot_heatmap",

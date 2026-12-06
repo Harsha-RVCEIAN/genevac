@@ -1,0 +1,234 @@
+{
+  "schema_version": "1.0",
+  "id": "verify_open_hall",
+  "width": 40.0,
+  "height": 30.0,
+  "walkable_areas": [
+    {
+      "id": "hall_main",
+      "bounds": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 40.0,
+        "height": 30.0
+      },
+      "connected_area_ids": [],
+      "area_type": "room"
+    }
+  ],
+  "doorways": [],
+  "exits": [
+    {
+      "id": "exit_left",
+      "segment": {
+        "start": {
+          "x": 0.0,
+          "y": 13.75
+        },
+        "end": {
+          "x": 0.0,
+          "y": 16.25
+        }
+      },
+      "width": 2.5,
+      "boundary": "left",
+      "connected_area_id": "hall_main",
+      "is_open": true
+    },
+    {
+      "id": "exit_right",
+      "segment": {
+        "start": {
+          "x": 40.0,
+          "y": 13.75
+        },
+        "end": {
+          "x": 40.0,
+          "y": 16.25
+        }
+      },
+      "width": 2.5,
+      "boundary": "right",
+      "connected_area_id": "hall_main",
+      "is_open": true
+    }
+  ],
+  "walls": [
+    {
+      "id": "wall_ext_top_0",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_bottom_1",
+      "start": {
+        "x": 0.0,
+        "y": 30.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 30.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_left_2",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 0.0,
+        "y": 13.75
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_left_3",
+      "start": {
+        "x": 0.0,
+        "y": 16.25
+      },
+      "end": {
+        "x": 0.0,
+        "y": 30.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_right_4",
+      "start": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 13.75
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_right_5",
+      "start": {
+        "x": 40.0,
+        "y": 16.25
+      },
+      "end": {
+        "x": 40.0,
+        "y": 30.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    }
+  ],
+  "obstacles": [
+    {
+      "id": "pillar_0",
+      "bounds": {
+        "x": 8.664485465837897,
+        "y": 8.444754495534136,
+        "width": 1.5,
+        "height": 1.5
+      }
+    },
+    {
+      "id": "pillar_1",
+      "bounds": {
+        "x": 19.71525110706111,
+        "y": 9.173976401676795,
+        "width": 1.5,
+        "height": 1.5
+      }
+    },
+    {
+      "id": "pillar_2",
+      "bounds": {
+        "x": 29.88380534486364,
+        "y": 8.91347064453006,
+        "width": 1.5,
+        "height": 1.5
+      }
+    },
+    {
+      "id": "pillar_3",
+      "bounds": {
+        "x": 8.2978563030713,
+        "y": 19.47169624952624,
+        "width": 1.5,
+        "height": 1.5
+      }
+    },
+    {
+      "id": "pillar_4",
+      "bounds": {
+        "x": 19.038522433381257,
+        "y": 19.942422745995316,
+        "width": 1.5,
+        "height": 1.5
+      }
+    },
+    {
+      "id": "pillar_5",
+      "bounds": {
+        "x": 29.629043435024997,
+        "y": 20.221105951353774,
+        "width": 1.5,
+        "height": 1.5
+      }
+    }
+  ],
+  "spawn_regions": [],
+  "metadata": {
+    "family_name": "OpenHall",
+    "generator_version": "1.0.0",
+    "seed": 101,
+    "parameters": {
+      "width": 40.0,
+      "height": 30.0,
+      "pillar_rows": 2,
+      "pillar_cols": 3,
+      "pillar_size": [
+        1.5,
+        1.5
+      ],
+      "pillar_margin": 4.0,
+      "pillar_jitter": 0.5,
+      "exit_boundaries": [
+        "left",
+        "right"
+      ],
+      "exit_width": 2.5,
+      "wall_thickness": 0.2
+    },
+    "room_count": 1,
+    "obstacle_count": 6,
+    "exit_count": 2,
+    "total_walkable_area": 1186.5,
+    "complexity_score": 0.0534,
+    "complexity_factors": {
+      "compartmentalization": 0.0,
+      "topological_density": 0.0,
+      "obstacle_density": 0.3562,
+      "bottleneck_severity": 0.0,
+      "exit_distribution": 0.0
+    }
+  }
+}
