@@ -671,3 +671,250 @@ def export_eth_ucy_loso_subset(
         json.dumps(manifest, indent=2, allow_nan=False), encoding="utf-8"
     )
     return manifest
+
+
+# ---------------------------------------------------------------------------
+# Coordinate normalization, temporal resampling with gap guard, scene splits
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CoordinateTransform:
+    """Invertible affine coordinate transform between source and internal metres.
+
+    Internal convention: top-left origin (0, 0), +X right, +Y down, metres.
+    ``to_internal(x, y)`` converts source coordinates into internal metres.
+    ``to_source(x_int, y_int)`` converts internal predictions back to source
+    coordinates for visualization and benchmark reporting.
+    """
+
+    source_units: str = "metres"
+    target_units: str = "metres"
+    scale_x: float = 1.0
+    scale_y: float = 1.0
+    offset_x: float = 0.0
+    offset_y: float = 0.0
+    flip_y: bool = False
+    source_fps: float | None = None
+
+    def __post_init__(self) -> None:
+        for name, val in (
+            ("scale_x", self.scale_x),
+            ("scale_y", self.scale_y),
+            ("offset_x", self.offset_x),
+            ("offset_y", self.offset_y),
+        ):
+            if not math.isfinite(val):
+                raise ValueError(f"{name} must be finite, got {val!r}")
+        if self.scale_x == 0.0 or self.scale_y == 0.0:
+            raise ValueError("scale_x and scale_y must be non-zero for invertibility")
+        if self.source_fps is not None and (not math.isfinite(self.source_fps) or self.source_fps <= 0.0):
+            raise ValueError(f"source_fps must be finite positive, got {self.source_fps!r}")
+
+    def to_internal(self, x: float, y: float) -> tuple[float, float]:
+        x_int = (float(x) - self.offset_x) * self.scale_x
+        y_raw = (float(y) - self.offset_y) * self.scale_y
+        y_int = -y_raw if self.flip_y else y_raw
+        return x_int, y_int
+
+    def to_source(self, x_int: float, y_int: float) -> tuple[float, float]:
+        y_unflipped = -float(y_int) if self.flip_y else float(y_int)
+        x_src = (float(x_int) / self.scale_x) + self.offset_x
+        y_src = (y_unflipped / self.scale_y) + self.offset_y
+        return x_src, y_src
+
+
+def normalize_tracks(
+    tracks: Mapping[str, Sequence[TrajectoryObservation]],
+    transform: CoordinateTransform,
+) -> dict[str, list[TrajectoryObservation]]:
+    """Apply ``CoordinateTransform.to_internal`` to all tracks without mutating inputs."""
+    normalized: dict[str, list[TrajectoryObservation]] = {}
+    for agent_id, seq in tracks.items():
+        out_seq: list[TrajectoryObservation] = []
+        for obs in seq:
+            x_int, y_int = transform.to_internal(obs.x, obs.y)
+            out_seq.append(
+                TrajectoryObservation(
+                    agent_id=obs.agent_id,
+                    step_index=obs.step_index,
+                    timestamp=obs.timestamp,
+                    x=x_int,
+                    y=y_int,
+                    category=obs.category,
+                )
+            )
+        normalized[agent_id] = out_seq
+    return normalized
+
+
+def resample_track_with_gap_guard(
+    observations: Sequence[TrajectoryObservation],
+    *,
+    target_dt: float,
+    max_gap_seconds: float,
+) -> list[list[TrajectoryObservation]]:
+    """Linearly resample a track onto ``target_dt`` without bridging gaps > ``max_gap_seconds``.
+
+    If a gap between consecutive observations exceeds ``max_gap_seconds``, the track
+    is split into separate contiguous segments instead of silently interpolating
+    across missing data. Duplicate or non-increasing timestamps raise ``ValueError``.
+    """
+    if not math.isfinite(target_dt) or target_dt <= 0.0:
+        raise ValueError(f"target_dt must be finite positive, got {target_dt!r}")
+    if not math.isfinite(max_gap_seconds) or max_gap_seconds <= 0.0:
+        raise ValueError(f"max_gap_seconds must be finite positive, got {max_gap_seconds!r}")
+    if len(observations) < 2:
+        return []
+
+    # Validate strict monotonic timestamps and split at large gaps
+    segments: list[list[TrajectoryObservation]] = []
+    current: list[TrajectoryObservation] = [observations[0]]
+    for prev, curr in zip(observations, observations[1:]):
+        dt = float(curr.timestamp) - float(prev.timestamp)
+        if dt <= 0.0:
+            raise ValueError(
+                f"Duplicate or non-increasing timestamp for agent '{curr.agent_id}': "
+                f"{curr.timestamp} <= {prev.timestamp}"
+            )
+        if dt > max_gap_seconds + 1e-9:
+            if len(current) >= 2:
+                segments.append(current)
+            current = [curr]
+        else:
+            current.append(curr)
+    if len(current) >= 2:
+        segments.append(current)
+
+    resampled_segments: list[list[TrajectoryObservation]] = []
+    for seg in segments:
+        t_start = float(seg[0].timestamp)
+        t_end = float(seg[-1].timestamp)
+        n_steps = int(math.floor((t_end - t_start + 1e-9) / target_dt)) + 1
+        if n_steps < 2:
+            continue
+        out: list[TrajectoryObservation] = []
+        src_idx = 0
+        for step in range(n_steps):
+            t_q = round(t_start + step * target_dt, 6)
+            while src_idx + 1 < len(seg) - 1 and float(seg[src_idx + 1].timestamp) < t_q:
+                src_idx += 1
+            o0 = seg[src_idx]
+            o1 = seg[min(src_idx + 1, len(seg) - 1)]
+            dt_seg = float(o1.timestamp) - float(o0.timestamp)
+            if dt_seg <= 1e-12:
+                alpha = 0.0
+            else:
+                alpha = max(0.0, min(1.0, (t_q - float(o0.timestamp)) / dt_seg))
+            x_q = float(o0.x) + alpha * (float(o1.x) - float(o0.x))
+            y_q = float(o0.y) + alpha * (float(o1.y) - float(o0.y))
+            out.append(
+                TrajectoryObservation(
+                    agent_id=o0.agent_id,
+                    step_index=step,
+                    timestamp=t_q,
+                    x=x_q,
+                    y=y_q,
+                    category=o0.category,
+                )
+            )
+        resampled_segments.append(out)
+    return resampled_segments
+
+
+def split_by_scene(
+    scene_ids: Sequence[str],
+    *,
+    test_scenes: Sequence[str] | None = None,
+    val_scenes: Sequence[str] | None = None,
+    seed: int = 42,
+) -> dict[str, list[str]]:
+    """Deterministic scene-level split ensuring no scene appears in multiple partitions.
+
+    Supports explicit leave-one-scene-out (``test_scenes=['eth']``) or deterministic
+    seeded assignment across ``train``, ``validation``, and ``test``.
+    """
+    unique = list(dict.fromkeys(scene_ids))
+    if len(unique) != len(scene_ids):
+        raise ValueError("Duplicate scene IDs provided to split_by_scene")
+    if len(unique) < 2:
+        raise ValueError(f"At least 2 scenes are required for scene-level splitting, got {len(unique)}")
+
+    test_set = list(test_scenes) if test_scenes is not None else []
+    val_set = list(val_scenes) if val_scenes is not None else []
+    unknown = [s for s in test_set + val_set if s not in unique]
+    if unknown:
+        raise ValueError(f"Unknown scene IDs specified in split_by_scene: {unknown}")
+    overlap = set(test_set) & set(val_set)
+    if overlap:
+        raise ValueError(f"Scenes cannot belong to both validation and test: {sorted(overlap)}")
+
+    remaining = [s for s in unique if s not in set(test_set) and s not in set(val_set)]
+    rng = random.Random(seed)
+    rng.shuffle(remaining)
+
+    if not test_set:
+        test_set = [remaining.pop()]
+    if not val_set and len(remaining) >= 2:
+        val_set = [remaining.pop()]
+
+    return {
+        "train": sorted(remaining),
+        "validation": sorted(val_set),
+        "test": sorted(test_set),
+    }
+
+
+def check_scene_leakage(
+    scene_splits: Mapping[str, Sequence[str]],
+    *,
+    windows_by_split: Mapping[str, Sequence[Any]] | None = None,
+) -> list[str]:
+    """Verify no scene appears in more than one split and no window crosses scene boundaries."""
+    errors: list[str] = []
+    seen: dict[str, str] = {}
+    for split_name, scenes in scene_splits.items():
+        for sc in scenes:
+            prev = seen.get(sc)
+            if prev is not None and prev != split_name:
+                errors.append(f"scene '{sc}' leaked across splits '{prev}' and '{split_name}'")
+            seen[sc] = split_name
+
+    if windows_by_split is not None:
+        for split_name, windows in windows_by_split.items():
+            allowed = set(scene_splits.get(split_name, ()))
+            for win in windows:
+                sc = getattr(win, "scene", None)
+                if sc is None and isinstance(win, Mapping):
+                    sc = win.get("scene")
+                if sc not in allowed:
+                    errors.append(
+                        f"window from scene '{sc}' found in split '{split_name}' (allowed={sorted(allowed)})"
+                    )
+    return errors
+
+
+def write_scene_split_manifest(
+    scene_splits: Mapping[str, Sequence[str]],
+    dest: str | Path,
+    *,
+    strategy: str = "scene_level_split",
+    seed: int | None = 42,
+    extra_meta: Mapping[str, Any] | None = None,
+) -> Path:
+    """Persist a deterministic scene-level split manifest to JSON."""
+    errors = check_scene_leakage(scene_splits)
+    if errors:
+        raise ValueError("Cannot write leaking scene split manifest: " + "; ".join(errors))
+    payload: dict[str, Any] = {
+        "schema_version": "2.0",
+        "split_strategy": strategy,
+        "seed": seed,
+        "splits": {k: list(v) for k, v in scene_splits.items()},
+    }
+    if extra_meta:
+        payload.update(dict(extra_meta))
+    out = Path(dest)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return out

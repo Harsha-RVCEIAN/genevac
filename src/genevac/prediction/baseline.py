@@ -32,6 +32,19 @@ class ConstantVelocityPredictor:
     - Appends predictions to the authoritative history buffer.
     """
 
+    def __init__(self, velocity_window: int = 2) -> None:
+        """Initialize ConstantVelocityPredictor.
+
+        Args:
+            velocity_window: Number of most-recent historical observations used to
+                estimate velocity (default 2 = exact two-point finite difference;
+                > 2 uses timestamp-aware ordinary least-squares slope over the
+                last ``min(len(history), velocity_window)`` observations).
+        """
+        if type(velocity_window) is not int or velocity_window < 2:
+            raise ValueError(f"velocity_window must be an integer >= 2, got {velocity_window!r}")
+        self.velocity_window = velocity_window
+
     def predict(
         self,
         snapshot: TrajectorySnapshot,
@@ -104,6 +117,8 @@ class ConstantVelocityPredictor:
             )
 
         # Validate full observation sequence against snapshot reference timestamp
+        # and verify strictly increasing historical timestamps (no duplicates/reversals).
+        prev_hist_ts: float | None = None
         for obs in observations:
             if obs.timestamp > snapshot.current_timestamp + 1e-9:
                 raise TrajectoryValidationError(
@@ -113,6 +128,15 @@ class ConstantVelocityPredictor:
                     agent_id=agent_id,
                     step_index=obs.step_index,
                 )
+            if prev_hist_ts is not None and obs.timestamp <= prev_hist_ts:
+                raise TrajectoryValidationError(
+                    f"Duplicate or non-increasing timestamp for agent '{agent_id}': "
+                    f"{obs.timestamp:.6f}s follows {prev_hist_ts:.6f}s.",
+                    field="timestamp",
+                    agent_id=agent_id,
+                    step_index=obs.step_index,
+                )
+            prev_hist_ts = obs.timestamp
 
         obs_prev = observations[-2]
         obs_last = observations[-1]
@@ -137,8 +161,23 @@ class ConstantVelocityPredictor:
                 agent_id=agent_id,
             )
 
-        vx = (obs_last.x - obs_prev.x) / dt
-        vy = (obs_last.y - obs_prev.y) / dt
+        if self.velocity_window == 2 or len(observations) == 2:
+            vx = (obs_last.x - obs_prev.x) / dt
+            vy = (obs_last.y - obs_prev.y) / dt
+        else:
+            win = observations[-self.velocity_window :]
+            t_mean = sum(o.timestamp for o in win) / len(win)
+            x_mean = sum(o.x for o in win) / len(win)
+            y_mean = sum(o.y for o in win) / len(win)
+            denom = sum((o.timestamp - t_mean) ** 2 for o in win)
+            if denom <= 0.0 or not math.isfinite(denom):
+                raise TrajectoryValidationError(
+                    f"Degenerate timestamp variance for agent '{agent_id}'.",
+                    field="timestamp",
+                    agent_id=agent_id,
+                )
+            vx = sum((o.timestamp - t_mean) * (o.x - x_mean) for o in win) / denom
+            vy = sum((o.timestamp - t_mean) * (o.y - y_mean) for o in win) / denom
 
         if not (math.isfinite(vx) and math.isfinite(vy)):
             raise TrajectoryValidationError(

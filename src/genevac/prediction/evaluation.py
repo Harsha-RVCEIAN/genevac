@@ -27,6 +27,13 @@ from genevac.prediction.data_contract import (
     TrajectoryPrediction,
     TrajectorySnapshot,
 )
+from genevac.prediction.interfaces import (
+    PredictionContext,
+    PredictionContextResolver,
+    TrajectorySafetyWrapper,
+    invoke_predictor,
+    invoke_stochastic_predictor,
+)
 
 
 @dataclass(frozen=True)
@@ -305,69 +312,140 @@ class SampleGenerator:
         return samples
 
 
-class PredictionEvaluator:
-    """Evaluates prediction models against trajectory ground-truth."""
+@dataclass
+class StochasticSampleEvaluationResult:
+    """Stochastic evaluation result for a single sample across K predicted trajectories."""
 
-    def __init__(self, predictor: Any | None = None) -> None:
+    sample_id: str
+    agent_id: str
+    cohort: str
+    reference_timestamp: float
+    k_samples: int
+    matched_samples: int
+    mean_of_k_ade: float
+    mean_of_k_fde: float
+    oracle_best_of_k_ade: float
+    oracle_best_of_k_fde: float
+    mean_trajectory_ade: float
+    mean_trajectory_fde: float
+    sample_diversity: float
+    status: str = "SUCCESS"  # 'SUCCESS', 'PARTIAL', 'FAILED'
+    error_message: str = ""
+
+
+@dataclass
+class StochasticEvaluationReport:
+    """Aggregate stochastic evaluation metrics across a dataset of samples.
+
+    Clearly separates:
+    - Expected (non-oracle) mean-of-K ADE/FDE across the K sampled trajectories.
+    - Oracle best-of-K ADE/FDE (explicitly labelled as oracle).
+    - Mean-trajectory ADE/FDE (evaluated on ``mean_prediction``, never conflated
+      with the K individual sampled trajectories).
+    """
+
+    k_samples: int
+    seed: int | None
+    total_samples: int
+    evaluated_samples: int
+    skipped_samples: int
+    successful_samples: int
+    partial_samples: int
+    failed_samples: int
+    mean_of_k_ade: float
+    mean_of_k_fde: float
+    oracle_best_of_k_ade: float
+    oracle_best_of_k_fde: float
+    mean_trajectory_ade: float
+    mean_trajectory_fde: float
+    mean_sample_diversity: float
+    skip_reasons: list[str] = field(default_factory=list)
+    results: list[StochasticSampleEvaluationResult] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "evaluation_mode": "stochastic",
+            "k_samples": self.k_samples,
+            "seed": self.seed,
+            "total_samples": self.total_samples,
+            "evaluated_samples": self.evaluated_samples,
+            "skipped_samples": self.skipped_samples,
+            "successful_samples": self.successful_samples,
+            "partial_samples": self.partial_samples,
+            "failed_samples": self.failed_samples,
+            "mean_of_k_ade": self.mean_of_k_ade,
+            "mean_of_k_fde": self.mean_of_k_fde,
+            "oracle_best_of_k_ade": self.oracle_best_of_k_ade,
+            "oracle_best_of_k_fde": self.oracle_best_of_k_fde,
+            "mean_trajectory_ade": self.mean_trajectory_ade,
+            "mean_trajectory_fde": self.mean_trajectory_fde,
+            "mean_sample_diversity": self.mean_sample_diversity,
+            "skip_reasons": list(self.skip_reasons),
+            "results": [asdict(r) for r in self.results],
+        }
+
+
+@dataclass
+class SafetyComparisonReport:
+    """Side-by-side evaluation report separating raw and safety-adjusted accuracy."""
+
+    raw_report: AggregateEvaluationReport
+    safe_report: AggregateEvaluationReport
+    safety_evaluated_samples: int
+    safety_unsupported_samples: int
+    raw_safe_samples: int
+    adjusted_safe_samples: int
+    total_interventions: int
+    total_wall_obstacle_violations: int
+    total_walkable_violations: int
+    total_neighbor_violations: int
+    mean_correction_m: float
+    max_correction_m: float
+
+
+class PredictionEvaluator:
+    """Evaluates deterministic and stochastic prediction models against ground truth."""
+
+    def __init__(
+        self,
+        predictor: Any | None = None,
+        context_resolver: PredictionContextResolver | None = None,
+        safety_adapter: TrajectorySafetyWrapper | None = None,
+    ) -> None:
         """Initialize evaluator.
 
         Args:
-            predictor: Any prediction instance supporting .predict(snapshot, agent_id, horizon, prediction_interval).
+            predictor: Any prediction instance supporting .predict(snapshot, agent_id, horizon, prediction_interval)
+                (and optionally .predict_samples(...) for stochastic evaluation).
                 Defaults to ConstantVelocityPredictor().
+            context_resolver: Optional resolver providing per-sample PredictionContext
+                (environment, target_exit_id) without modifying EvaluationSample.
+            safety_adapter: Optional TrajectorySafetyWrapper for raw vs. safety-adjusted evaluation.
         """
         self.predictor = predictor if predictor is not None else ConstantVelocityPredictor()
+        self.context_resolver = context_resolver
+        self.safety_adapter = safety_adapter
 
-    def evaluate_sample(self, sample: EvaluationSample, timestep: float = 0.1) -> TrajectoryEvaluationResult:
-        """Evaluate the predictor on a single EvaluationSample.
-
-        Matches predictions with ground truth strictly by timestamp (not array index).
-        """
-        sample_id = f"{sample.agent_id}_t{sample.reference_timestamp:.3f}"
-        horizon = len(sample.ground_truth_future)
-
-        # Build snapshot containing ONLY historical observations
-        snapshot = sample.to_snapshot(timestep=timestep)
-
-        # Determine prediction interval from ground-truth future if regular, or use average dt
+    @staticmethod
+    def _infer_nominal_interval(sample: EvaluationSample, fallback_timestep: float) -> float:
         gt_timestamps = [obs.timestamp for obs in sample.ground_truth_future]
         if len(gt_timestamps) > 1:
-            nominal_interval = (gt_timestamps[-1] - gt_timestamps[0]) / (len(gt_timestamps) - 1)
+            nominal = (gt_timestamps[-1] - gt_timestamps[0]) / (len(gt_timestamps) - 1)
+        elif gt_timestamps:
+            nominal = gt_timestamps[0] - sample.reference_timestamp
         else:
-            nominal_interval = gt_timestamps[0] - sample.reference_timestamp
+            nominal = fallback_timestep
+        return nominal if (math.isfinite(nominal) and nominal > 0.0) else fallback_timestep
 
-        if nominal_interval <= 0:
-            nominal_interval = timestep
-
-        try:
-            prediction: TrajectoryPrediction = self.predictor.predict(
-                snapshot=snapshot,
-                agent_id=sample.agent_id,
-                horizon=horizon,
-                prediction_interval=nominal_interval,
-            )
-        except Exception as err:
-            return TrajectoryEvaluationResult(
-                sample_id=sample_id,
-                agent_id=sample.agent_id,
-                cohort=sample.cohort,
-                reference_timestamp=sample.reference_timestamp,
-                history_length=len(sample.history),
-                ground_truth_length=len(sample.ground_truth_future),
-                predicted_length=0,
-                matched_points=0,
-                ade=float("nan"),
-                fde=float("nan"),
-                horizon_errors=[],
-                status="FAILED",
-                error_message=str(err),
-            )
-
-        # Match prediction coordinates with ground truth by timestamp
-        # Build timestamp map from prediction
+    @staticmethod
+    def _align_prediction_with_ground_truth(
+        prediction: TrajectoryPrediction,
+        sample: EvaluationSample,
+    ) -> tuple[list[tuple[float, float]], list[tuple[float, float]], list[float]]:
+        """Align predicted points to ground-truth observations by timestamp (with safe fallback)."""
         pred_map: dict[float, tuple[float, float]] = {
             round(p.timestamp, 6): (p.x, p.y) for p in prediction.predictions
         }
-
         matched_gt: list[tuple[float, float]] = []
         matched_pred: list[tuple[float, float]] = []
         horizon_errors: list[float] = []
@@ -378,20 +456,27 @@ class PredictionEvaluator:
                 pred_pt = pred_map[gt_key]
                 matched_gt.append((gt_obs.x, gt_obs.y))
                 matched_pred.append(pred_pt)
-                err = math.hypot(gt_obs.x - pred_pt[0], gt_obs.y - pred_pt[1])
-                horizon_errors.append(err)
+                horizon_errors.append(math.hypot(gt_obs.x - pred_pt[0], gt_obs.y - pred_pt[1]))
 
-        if not matched_gt:
-            # Fallback if prediction interval slightly drifted from ground-truth:
-            # Match sequentially if count matches and all pred times > ref_time
-            if len(prediction.predictions) == len(sample.ground_truth_future):
-                matched_gt = [(obs.x, obs.y) for obs in sample.ground_truth_future]
-                matched_pred = [(p.x, p.y) for p in prediction.predictions]
-                horizon_errors = [
-                    math.hypot(gt[0] - pr[0], gt[1] - pr[1])
-                    for gt, pr in zip(matched_gt, matched_pred)
-                ]
+        if not matched_gt and len(prediction.predictions) == len(sample.ground_truth_future):
+            matched_gt = [(obs.x, obs.y) for obs in sample.ground_truth_future]
+            matched_pred = [(p.x, p.y) for p in prediction.predictions]
+            horizon_errors = [
+                math.hypot(gt[0] - pr[0], gt[1] - pr[1])
+                for gt, pr in zip(matched_gt, matched_pred)
+            ]
 
+        return matched_gt, matched_pred, horizon_errors
+
+    def _score_prediction(
+        self,
+        prediction: TrajectoryPrediction,
+        sample: EvaluationSample,
+        sample_id: str,
+    ) -> TrajectoryEvaluationResult:
+        matched_gt, matched_pred, horizon_errors = self._align_prediction_with_ground_truth(
+            prediction, sample
+        )
         if not matched_gt:
             return TrajectoryEvaluationResult(
                 sample_id=sample_id,
@@ -411,9 +496,7 @@ class PredictionEvaluator:
 
         ade = calculate_ade(matched_gt, matched_pred)
         fde = calculate_fde(matched_gt, matched_pred)
-
         is_partial = len(matched_gt) < len(sample.ground_truth_future) or sample.cohort == "evacuated"
-
         return TrajectoryEvaluationResult(
             sample_id=sample_id,
             agent_id=sample.agent_id,
@@ -430,22 +513,74 @@ class PredictionEvaluator:
             error_message="",
         )
 
-    def evaluate_samples(
+    def _resolve_context(
         self,
-        samples: Sequence[EvaluationSample],
+        sample: EvaluationSample,
+        context: PredictionContext | None = None,
+        context_resolver: PredictionContextResolver | None = None,
+    ) -> PredictionContext | None:
+        if context is not None:
+            return context
+        resolver = context_resolver if context_resolver is not None else self.context_resolver
+        if resolver is not None:
+            return resolver.resolve(sample)
+        return None
+
+    def evaluate_sample(
+        self,
+        sample: EvaluationSample,
         timestep: float = 0.1,
+        context: PredictionContext | None = None,
+    ) -> TrajectoryEvaluationResult:
+        """Evaluate the predictor on a single EvaluationSample.
+
+        Matches predictions with ground truth strictly by timestamp (not array index).
+        """
+        sample_id = f"{sample.agent_id}_t{sample.reference_timestamp:.3f}"
+        horizon = len(sample.ground_truth_future)
+        snapshot = sample.to_snapshot(timestep=timestep)
+        nominal_interval = self._infer_nominal_interval(sample, timestep)
+
+        try:
+            resolved_ctx = self._resolve_context(sample, context=context)
+            prediction: TrajectoryPrediction = invoke_predictor(
+                self.predictor,
+                snapshot=snapshot,
+                agent_id=sample.agent_id,
+                horizon=horizon,
+                prediction_interval=nominal_interval,
+                context=resolved_ctx,
+            )
+        except Exception as err:
+            return TrajectoryEvaluationResult(
+                sample_id=sample_id,
+                agent_id=sample.agent_id,
+                cohort=sample.cohort,
+                reference_timestamp=sample.reference_timestamp,
+                history_length=len(sample.history),
+                ground_truth_length=len(sample.ground_truth_future),
+                predicted_length=0,
+                matched_points=0,
+                ade=float("nan"),
+                fde=float("nan"),
+                horizon_errors=[],
+                status="FAILED",
+                error_message=str(err),
+            )
+
+        return self._score_prediction(prediction, sample, sample_id)
+
+    @staticmethod
+    def _aggregate_results(
+        total_samples: int,
+        results: list[TrajectoryEvaluationResult],
     ) -> AggregateEvaluationReport:
-        """Evaluate a collection of EvaluationSample instances and compute aggregate statistics."""
-        results: list[TrajectoryEvaluationResult] = []
         valid_ades: list[float] = []
         valid_fdes: list[float] = []
         horizon_error_buckets: dict[int, list[float]] = {}
         cohort_buckets: dict[str, dict[str, list[float]]] = {}
 
-        for sample in samples:
-            res = self.evaluate_sample(sample, timestep=timestep)
-            results.append(res)
-
+        for res in results:
             if math.isfinite(res.ade) and math.isfinite(res.fde):
                 valid_ades.append(res.ade)
                 valid_fdes.append(res.fde)
@@ -482,9 +617,9 @@ class PredictionEvaluator:
         failed = sum(1 for r in results if r.status == "FAILED")
 
         return AggregateEvaluationReport(
-            total_samples=len(samples),
+            total_samples=total_samples,
             evaluated_samples=len(valid_ades),
-            skipped_samples=len(samples) - len(valid_ades),
+            skipped_samples=total_samples - len(valid_ades),
             successful_samples=successful,
             partial_samples=partial,
             failed_samples=failed,
@@ -494,5 +629,392 @@ class PredictionEvaluator:
             median_fde=median_fde,
             horizon_mean_errors=horizon_means,
             cohort_metrics=cohort_metrics,
+            results=results,
+        )
+
+    def evaluate_samples(
+        self,
+        samples: Sequence[EvaluationSample],
+        timestep: float = 0.1,
+        context_resolver: PredictionContextResolver | None = None,
+    ) -> AggregateEvaluationReport:
+        """Evaluate a collection of EvaluationSample instances and compute aggregate statistics."""
+        results: list[TrajectoryEvaluationResult] = []
+        for sample in samples:
+            try:
+                ctx = self._resolve_context(sample, context_resolver=context_resolver)
+            except Exception as err:
+                sample_id = f"{sample.agent_id}_t{sample.reference_timestamp:.3f}"
+                results.append(
+                    TrajectoryEvaluationResult(
+                        sample_id=sample_id,
+                        agent_id=sample.agent_id,
+                        cohort=sample.cohort,
+                        reference_timestamp=sample.reference_timestamp,
+                        history_length=len(sample.history),
+                        ground_truth_length=len(sample.ground_truth_future),
+                        predicted_length=0,
+                        matched_points=0,
+                        ade=float("nan"),
+                        fde=float("nan"),
+                        horizon_errors=[],
+                        status="FAILED",
+                        error_message=str(err),
+                    )
+                )
+                continue
+            results.append(self.evaluate_sample(sample, timestep=timestep, context=ctx))
+        return self._aggregate_results(len(samples), results)
+
+    def evaluate_samples_with_safety(
+        self,
+        samples: Sequence[EvaluationSample],
+        timestep: float = 0.1,
+        context_resolver: PredictionContextResolver | None = None,
+        safety_adapter: TrajectorySafetyWrapper | None = None,
+    ) -> SafetyComparisonReport:
+        """Evaluate raw predictions alongside safety-adjusted predictions without conflating them."""
+        adapter = safety_adapter if safety_adapter is not None else self.safety_adapter
+        if adapter is None:
+            raise ValueError("safety_adapter must be provided to evaluate_samples_with_safety()")
+
+        raw_results: list[TrajectoryEvaluationResult] = []
+        safe_results: list[TrajectoryEvaluationResult] = []
+        safety_evaluated = 0
+        safety_unsupported = 0
+        raw_safe_count = 0
+        adjusted_safe_count = 0
+        total_interventions = 0
+        wall_obs_violations = 0
+        walkable_violations = 0
+        neighbor_violations = 0
+        correction_mags: list[float] = []
+
+        for sample in samples:
+            sample_id = f"{sample.agent_id}_t{sample.reference_timestamp:.3f}"
+            horizon = len(sample.ground_truth_future)
+            snapshot = sample.to_snapshot(timestep=timestep)
+            nominal_interval = self._infer_nominal_interval(sample, timestep)
+            try:
+                ctx = self._resolve_context(sample, context_resolver=context_resolver)
+                raw_pred = invoke_predictor(
+                    self.predictor,
+                    snapshot=snapshot,
+                    agent_id=sample.agent_id,
+                    horizon=horizon,
+                    prediction_interval=nominal_interval,
+                    context=ctx,
+                )
+            except Exception as err:
+                failed = TrajectoryEvaluationResult(
+                    sample_id=sample_id,
+                    agent_id=sample.agent_id,
+                    cohort=sample.cohort,
+                    reference_timestamp=sample.reference_timestamp,
+                    history_length=len(sample.history),
+                    ground_truth_length=len(sample.ground_truth_future),
+                    predicted_length=0,
+                    matched_points=0,
+                    ade=float("nan"),
+                    fde=float("nan"),
+                    horizon_errors=[],
+                    status="FAILED",
+                    error_message=str(err),
+                )
+                raw_results.append(failed)
+                safe_results.append(failed)
+                continue
+
+            safety_res = adapter.apply(raw_pred, snapshot, context=ctx)
+            raw_results.append(self._score_prediction(safety_res.raw_prediction, sample, sample_id))
+            safe_results.append(self._score_prediction(safety_res.safe_prediction, sample, sample_id))
+
+            if safety_res.safety_evaluated:
+                safety_evaluated += 1
+                if safety_res.is_raw_safe:
+                    raw_safe_count += 1
+                if safety_res.is_adjusted_safe:
+                    adjusted_safe_count += 1
+                total_interventions += safety_res.interventions_applied
+                wall_obs_violations += safety_res.wall_obstacle_violations
+                walkable_violations += safety_res.walkable_violations
+                neighbor_violations += safety_res.neighbor_violations
+                for v in safety_res.violations:
+                    correction_mags.append(v.correction_magnitude_m)
+            else:
+                safety_unsupported += 1
+
+        return SafetyComparisonReport(
+            raw_report=self._aggregate_results(len(samples), raw_results),
+            safe_report=self._aggregate_results(len(samples), safe_results),
+            safety_evaluated_samples=safety_evaluated,
+            safety_unsupported_samples=safety_unsupported,
+            raw_safe_samples=raw_safe_count,
+            adjusted_safe_samples=adjusted_safe_count,
+            total_interventions=total_interventions,
+            total_wall_obstacle_violations=wall_obs_violations,
+            total_walkable_violations=walkable_violations,
+            total_neighbor_violations=neighbor_violations,
+            mean_correction_m=statistics.fmean(correction_mags) if correction_mags else 0.0,
+            max_correction_m=max(correction_mags) if correction_mags else 0.0,
+        )
+
+    @staticmethod
+    def _compute_sample_diversity(samples_preds: Sequence[TrajectoryPrediction]) -> float:
+        k = len(samples_preds)
+        if k <= 1:
+            return 0.0
+        pairwise: list[float] = []
+        for i in range(k):
+            pts_i = samples_preds[i].predictions
+            for j in range(i + 1, k):
+                pts_j = samples_preds[j].predictions
+                n = min(len(pts_i), len(pts_j))
+                if n == 0:
+                    continue
+                step_dists = [
+                    math.hypot(pts_i[t].x - pts_j[t].x, pts_i[t].y - pts_j[t].y)
+                    for t in range(n)
+                ]
+                pairwise.append(statistics.fmean(step_dists))
+        return statistics.fmean(pairwise) if pairwise else 0.0
+
+    def evaluate_stochastic_sample(
+        self,
+        sample: EvaluationSample,
+        *,
+        k_samples: int = 20,
+        timestep: float = 0.1,
+        context: PredictionContext | None = None,
+        seed: int | None = 42,
+    ) -> StochasticSampleEvaluationResult:
+        """Evaluate any StochasticTrajectoryPredictor on one sample across K trajectories."""
+        sample_id = f"{sample.agent_id}_t{sample.reference_timestamp:.3f}"
+        horizon = len(sample.ground_truth_future)
+        snapshot = sample.to_snapshot(timestep=timestep)
+        nominal_interval = self._infer_nominal_interval(sample, timestep)
+
+        try:
+            resolved_ctx = self._resolve_context(sample, context=context)
+            multi = invoke_stochastic_predictor(
+                self.predictor,
+                snapshot=snapshot,
+                agent_id=sample.agent_id,
+                k_samples=k_samples,
+                horizon=horizon,
+                prediction_interval=nominal_interval,
+                context=resolved_ctx,
+                seed=seed,
+            )
+        except Exception as err:
+            return StochasticSampleEvaluationResult(
+                sample_id=sample_id,
+                agent_id=sample.agent_id,
+                cohort=sample.cohort,
+                reference_timestamp=sample.reference_timestamp,
+                k_samples=k_samples,
+                matched_samples=0,
+                mean_of_k_ade=float("nan"),
+                mean_of_k_fde=float("nan"),
+                oracle_best_of_k_ade=float("nan"),
+                oracle_best_of_k_fde=float("nan"),
+                mean_trajectory_ade=float("nan"),
+                mean_trajectory_fde=float("nan"),
+                sample_diversity=float("nan"),
+                status="FAILED",
+                error_message=str(err),
+            )
+
+        sampled_trajs: Sequence[TrajectoryPrediction] = getattr(multi, "samples", ())
+        if not sampled_trajs:
+            return StochasticSampleEvaluationResult(
+                sample_id=sample_id,
+                agent_id=sample.agent_id,
+                cohort=sample.cohort,
+                reference_timestamp=sample.reference_timestamp,
+                k_samples=k_samples,
+                matched_samples=0,
+                mean_of_k_ade=float("nan"),
+                mean_of_k_fde=float("nan"),
+                oracle_best_of_k_ade=float("nan"),
+                oracle_best_of_k_fde=float("nan"),
+                mean_trajectory_ade=float("nan"),
+                mean_trajectory_fde=float("nan"),
+                sample_diversity=float("nan"),
+                status="FAILED",
+                error_message="Stochastic predictor returned 0 sampled trajectories.",
+            )
+
+        per_sample_ades: list[float] = []
+        per_sample_fdes: list[float] = []
+        any_partial = False
+        for traj in sampled_trajs:
+            matched_gt, matched_pred, _ = self._align_prediction_with_ground_truth(traj, sample)
+            if not matched_gt:
+                continue
+            if len(matched_gt) < len(sample.ground_truth_future):
+                any_partial = True
+            per_sample_ades.append(calculate_ade(matched_gt, matched_pred))
+            per_sample_fdes.append(calculate_fde(matched_gt, matched_pred))
+
+        if not per_sample_ades:
+            return StochasticSampleEvaluationResult(
+                sample_id=sample_id,
+                agent_id=sample.agent_id,
+                cohort=sample.cohort,
+                reference_timestamp=sample.reference_timestamp,
+                k_samples=k_samples,
+                matched_samples=0,
+                mean_of_k_ade=float("nan"),
+                mean_of_k_fde=float("nan"),
+                oracle_best_of_k_ade=float("nan"),
+                oracle_best_of_k_fde=float("nan"),
+                mean_trajectory_ade=float("nan"),
+                mean_trajectory_fde=float("nan"),
+                sample_diversity=float("nan"),
+                status="FAILED",
+                error_message="Timestamp alignment yielded 0 matching sampled trajectories.",
+            )
+
+        # Evaluate mean_prediction separately (never treated as one of the K samples)
+        mean_pred = getattr(multi, "mean_prediction", None)
+        mean_traj_ade = float("nan")
+        mean_traj_fde = float("nan")
+        if isinstance(mean_pred, TrajectoryPrediction):
+            m_gt, m_pr, _ = self._align_prediction_with_ground_truth(mean_pred, sample)
+            if m_gt:
+                mean_traj_ade = calculate_ade(m_gt, m_pr)
+                mean_traj_fde = calculate_fde(m_gt, m_pr)
+
+        diversity = self._compute_sample_diversity(sampled_trajs)
+        is_partial = any_partial or len(per_sample_ades) < len(sampled_trajs) or sample.cohort == "evacuated"
+        return StochasticSampleEvaluationResult(
+            sample_id=sample_id,
+            agent_id=sample.agent_id,
+            cohort=sample.cohort,
+            reference_timestamp=sample.reference_timestamp,
+            k_samples=len(sampled_trajs),
+            matched_samples=len(per_sample_ades),
+            mean_of_k_ade=statistics.fmean(per_sample_ades),
+            mean_of_k_fde=statistics.fmean(per_sample_fdes),
+            oracle_best_of_k_ade=min(per_sample_ades),
+            oracle_best_of_k_fde=min(per_sample_fdes),
+            mean_trajectory_ade=mean_traj_ade,
+            mean_trajectory_fde=mean_traj_fde,
+            sample_diversity=diversity,
+            status="PARTIAL" if is_partial else "SUCCESS",
+            error_message="",
+        )
+
+    def evaluate_stochastic_samples(
+        self,
+        samples: Sequence[EvaluationSample],
+        *,
+        k_samples: int = 20,
+        timestep: float = 0.1,
+        context_resolver: PredictionContextResolver | None = None,
+        seed: int | None = 42,
+    ) -> StochasticEvaluationReport:
+        """Generic stochastic evaluation pathway for MID, Trajectron++, and future K-sample models."""
+        if not samples:
+            return StochasticEvaluationReport(
+                k_samples=k_samples,
+                seed=seed,
+                total_samples=0,
+                evaluated_samples=0,
+                skipped_samples=0,
+                successful_samples=0,
+                partial_samples=0,
+                failed_samples=0,
+                mean_of_k_ade=float("nan"),
+                mean_of_k_fde=float("nan"),
+                oracle_best_of_k_ade=float("nan"),
+                oracle_best_of_k_fde=float("nan"),
+                mean_trajectory_ade=float("nan"),
+                mean_trajectory_fde=float("nan"),
+                mean_sample_diversity=float("nan"),
+                skip_reasons=["Empty dataset provided"],
+                results=[],
+            )
+
+        results: list[StochasticSampleEvaluationResult] = []
+        skip_reasons: list[str] = []
+        mean_k_ades: list[float] = []
+        mean_k_fdes: list[float] = []
+        oracle_ades: list[float] = []
+        oracle_fdes: list[float] = []
+        mean_traj_ades: list[float] = []
+        mean_traj_fdes: list[float] = []
+        diversities: list[float] = []
+
+        for idx, sample in enumerate(samples):
+            sample_seed = (seed + idx) if seed is not None else None
+            try:
+                ctx = self._resolve_context(sample, context_resolver=context_resolver)
+            except Exception as err:
+                sample_id = f"{sample.agent_id}_t{sample.reference_timestamp:.3f}"
+                res = StochasticSampleEvaluationResult(
+                    sample_id=sample_id,
+                    agent_id=sample.agent_id,
+                    cohort=sample.cohort,
+                    reference_timestamp=sample.reference_timestamp,
+                    k_samples=k_samples,
+                    matched_samples=0,
+                    mean_of_k_ade=float("nan"),
+                    mean_of_k_fde=float("nan"),
+                    oracle_best_of_k_ade=float("nan"),
+                    oracle_best_of_k_fde=float("nan"),
+                    mean_trajectory_ade=float("nan"),
+                    mean_trajectory_fde=float("nan"),
+                    sample_diversity=float("nan"),
+                    status="FAILED",
+                    error_message=str(err),
+                )
+                results.append(res)
+                skip_reasons.append(f"{sample_id}: {err}")
+                continue
+
+            res = self.evaluate_stochastic_sample(
+                sample,
+                k_samples=k_samples,
+                timestep=timestep,
+                context=ctx,
+                seed=sample_seed,
+            )
+            results.append(res)
+            if math.isfinite(res.mean_of_k_ade) and math.isfinite(res.oracle_best_of_k_ade):
+                mean_k_ades.append(res.mean_of_k_ade)
+                mean_k_fdes.append(res.mean_of_k_fde)
+                oracle_ades.append(res.oracle_best_of_k_ade)
+                oracle_fdes.append(res.oracle_best_of_k_fde)
+                diversities.append(res.sample_diversity)
+                if math.isfinite(res.mean_trajectory_ade):
+                    mean_traj_ades.append(res.mean_trajectory_ade)
+                if math.isfinite(res.mean_trajectory_fde):
+                    mean_traj_fdes.append(res.mean_trajectory_fde)
+            elif res.error_message:
+                skip_reasons.append(f"{res.sample_id}: {res.error_message}")
+
+        successful = sum(1 for r in results if r.status == "SUCCESS")
+        partial = sum(1 for r in results if r.status == "PARTIAL")
+        failed = sum(1 for r in results if r.status == "FAILED")
+
+        return StochasticEvaluationReport(
+            k_samples=k_samples,
+            seed=seed,
+            total_samples=len(samples),
+            evaluated_samples=len(mean_k_ades),
+            skipped_samples=len(samples) - len(mean_k_ades) - failed,
+            successful_samples=successful,
+            partial_samples=partial,
+            failed_samples=failed,
+            mean_of_k_ade=statistics.fmean(mean_k_ades) if mean_k_ades else float("nan"),
+            mean_of_k_fde=statistics.fmean(mean_k_fdes) if mean_k_fdes else float("nan"),
+            oracle_best_of_k_ade=statistics.fmean(oracle_ades) if oracle_ades else float("nan"),
+            oracle_best_of_k_fde=statistics.fmean(oracle_fdes) if oracle_fdes else float("nan"),
+            mean_trajectory_ade=statistics.fmean(mean_traj_ades) if mean_traj_ades else float("nan"),
+            mean_trajectory_fde=statistics.fmean(mean_traj_fdes) if mean_traj_fdes else float("nan"),
+            mean_sample_diversity=statistics.fmean(diversities) if diversities else float("nan"),
+            skip_reasons=skip_reasons,
             results=results,
         )

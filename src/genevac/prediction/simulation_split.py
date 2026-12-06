@@ -116,10 +116,76 @@ def split_by_layout(
     return assignments
 
 
+def split_by_layout_family(
+    layout_to_run_ids: Dict[str, List[str]],
+    layout_to_family: Dict[str, str],
+    *,
+    held_out_families: Optional[Sequence[str]] = None,
+    train_ratio: float = 0.7,
+    val_ratio: float = 0.15,
+    seed: int = 42,
+    allow_empty_splits: bool = False,
+) -> Dict[str, str]:
+    """Assign runs by layout while isolating held-out layout families completely in ``test``.
+
+    Guarantees:
+    - All runs from a layout stay in the same split.
+    - All layouts belonging to ``held_out_families`` are assigned exclusively to ``test``.
+    - Remaining layouts are deterministically split into ``train`` and ``val`` (and ``test``
+      only if ``held_out_families`` is empty).
+    """
+    missing_families = [lid for lid in layout_to_run_ids if lid not in layout_to_family]
+    if missing_families:
+        raise ValueError(f"Missing layout_to_family entries for layouts: {missing_families}")
+
+    held_set = set(held_out_families or ())
+    assignments: Dict[str, str] = {}
+
+    if held_set:
+        test_layouts = [lid for lid in layout_to_run_ids if layout_to_family[lid] in held_set]
+        if not test_layouts and not allow_empty_splits:
+            raise ValueError(f"No layouts matched held_out_families={sorted(held_set)}")
+        remaining_layouts = [lid for lid in layout_to_run_ids if layout_to_family[lid] not in held_set]
+        if not allow_empty_splits and len(remaining_layouts) < 2:
+            raise ValueError(
+                f"Need at least 2 non-held-out layouts for train/val splits, got {len(remaining_layouts)}"
+            )
+
+        sorted_rem = sorted(remaining_layouts, key=lambda lid: _stable_hash(lid, seed))
+        frac_train = train_ratio / (train_ratio + val_ratio)
+        n_train = max(1, round(len(sorted_rem) * frac_train)) if sorted_rem else 0
+        if not allow_empty_splits and n_train >= len(sorted_rem):
+            n_train = len(sorted_rem) - 1
+
+        for i, lid in enumerate(sorted_rem):
+            split = "train" if i < n_train else "val"
+            for rid in layout_to_run_ids[lid]:
+                if rid in assignments:
+                    raise ValueError(f"run_id={rid!r} appears under multiple layouts")
+                assignments[rid] = split
+
+        for lid in sorted(test_layouts):
+            for rid in layout_to_run_ids[lid]:
+                if rid in assignments:
+                    raise ValueError(f"run_id={rid!r} appears under multiple layouts")
+                assignments[rid] = "test"
+        return assignments
+
+    return split_by_layout(
+        layout_to_run_ids,
+        train_ratio=train_ratio,
+        val_ratio=val_ratio,
+        seed=seed,
+        allow_empty_splits=allow_empty_splits,
+    )
+
+
 def check_split_leakage(
     split_to_run_ids: Dict[str, Sequence[str]],
     *,
     run_to_layout: Optional[Dict[str, str]] = None,
+    run_to_family: Optional[Dict[str, str]] = None,
+    held_out_families: Optional[Sequence[str]] = None,
     windows_by_split: Optional[Dict[str, Sequence[Any]]] = None,
     require_non_empty: Sequence[str] = SPLIT_NAMES,
 ) -> List[str]:
@@ -155,6 +221,19 @@ def check_split_leakage(
                     )
                 seen_layouts[layout_id] = split
 
+    if run_to_family is not None and held_out_families:
+        held_set = set(held_out_families)
+        for split, runs in split_to_run_ids.items():
+            for run_id in runs:
+                fam = run_to_family.get(run_id)
+                if fam is None:
+                    errors.append(f"run_id={run_id!r} missing layout family for held-out check")
+                    continue
+                if fam in held_set and split != "test":
+                    errors.append(
+                        f"held-out family '{fam}' (run_id={run_id!r}) leaked into split '{split}'"
+                    )
+
     if windows_by_split is not None:
         window_run_splits: Dict[str, str] = {}
         for split, windows in windows_by_split.items():
@@ -183,6 +262,8 @@ def check_leakage(
     assignments: Dict[str, str],
     *,
     run_to_layout: Optional[Dict[str, str]] = None,
+    run_to_family: Optional[Dict[str, str]] = None,
+    held_out_families: Optional[Sequence[str]] = None,
     windows_by_split: Optional[Dict[str, Sequence[Any]]] = None,
     require_non_empty: Sequence[str] = SPLIT_NAMES,
 ) -> List[str]:
@@ -193,6 +274,8 @@ def check_leakage(
     return check_split_leakage(
         split_to_runs,
         run_to_layout=run_to_layout,
+        run_to_family=run_to_family,
+        held_out_families=held_out_families,
         windows_by_split=windows_by_split,
         require_non_empty=require_non_empty,
     )

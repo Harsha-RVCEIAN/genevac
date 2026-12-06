@@ -396,3 +396,192 @@ def validate_mid_config_for_samples(
                     f"which does not match MID config prediction_interval={config.prediction_interval:.6f}s"
                 )
 
+
+@dataclass(frozen=True)
+class DatasetQualityReport:
+    """Structured quality report for preprocessed multi-agent EvaluationSample generation."""
+
+    total_agents: int
+    valid_agents: int
+    rejected_agents: int
+    accepted_samples: int
+    skipped_samples: int
+    rejected_samples: int
+    rejection_reasons: list[dict[str, Any]]
+    samples: list[EvaluationSample]
+
+
+def build_multi_agent_samples(
+    tracks: Mapping[str, Sequence[TrajectoryObservation]],
+    *,
+    history_length: int = 8,
+    prediction_horizon: int = 12,
+    stride: int = 1,
+    neighbor_radius_m: float | None = None,
+    max_neighbors: int | None = None,
+    expected_dt: float | None = None,
+    dt_tolerance: float = 1e-3,
+    require_regular_dt: bool = False,
+) -> DatasetQualityReport:
+    """Validate tracks and build synchronized multi-agent EvaluationSample instances.
+
+    For each target pedestrian window, attaches historical observations
+    (strictly <= reference_timestamp) of co-present neighbors without ever
+    exposing future neighbor observations.
+    """
+    from genevac.prediction.evaluation import SampleGenerator
+
+    if history_length < 2 or prediction_horizon < 1 or stride < 1:
+        raise ValueError("history_length >= 2, prediction_horizon >= 1, and stride >= 1 are required")
+    if neighbor_radius_m is not None and (not math.isfinite(neighbor_radius_m) or neighbor_radius_m <= 0.0):
+        raise ValueError(f"neighbor_radius_m must be finite positive, got {neighbor_radius_m!r}")
+    if max_neighbors is not None and (type(max_neighbors) is not int or max_neighbors < 0):
+        raise ValueError(f"max_neighbors must be a non-negative integer, got {max_neighbors!r}")
+
+    valid_tracks: dict[str, list[TrajectoryObservation]] = {}
+    rejection_reasons: list[dict[str, Any]] = []
+    skipped_samples = 0
+
+    for agent_id, seq in tracks.items():
+        if not seq:
+            rejection_reasons.append({"agent_id": agent_id, "reason": "Empty trajectory sequence"})
+            continue
+        bad_reason: str | None = None
+        prev_ts: float | None = None
+        for obs in seq:
+            if obs.agent_id != agent_id:
+                bad_reason = f"Agent ID mismatch: expected '{agent_id}', got '{obs.agent_id}'"
+                break
+            if not (math.isfinite(obs.timestamp) and math.isfinite(obs.x) and math.isfinite(obs.y)):
+                bad_reason = "Non-finite timestamp or coordinate"
+                break
+            if prev_ts is not None:
+                dt = obs.timestamp - prev_ts
+                if dt <= 0.0:
+                    bad_reason = f"Duplicate or non-increasing timestamp ({obs.timestamp} <= {prev_ts})"
+                    break
+                if require_regular_dt and expected_dt is not None and abs(dt - expected_dt) > dt_tolerance:
+                    bad_reason = f"Irregular sampling interval dt={dt:.6f}s (expected {expected_dt:.6f}s)"
+                    break
+            prev_ts = obs.timestamp
+        if bad_reason is not None:
+            rejection_reasons.append({"agent_id": agent_id, "reason": bad_reason})
+            continue
+        if len(seq) < history_length + prediction_horizon:
+            skipped_samples += 1
+            rejection_reasons.append(
+                {
+                    "agent_id": agent_id,
+                    "reason": (
+                        f"Insufficient trajectory length {len(seq)} < "
+                        f"history_length({history_length}) + prediction_horizon({prediction_horizon})"
+                    ),
+                }
+            )
+            continue
+        valid_tracks[agent_id] = list(seq)
+
+    generator = SampleGenerator(
+        history_length=history_length,
+        prediction_horizon=prediction_horizon,
+        stride=stride,
+        allow_partial_future=False,
+    )
+    raw_samples = generator.generate_samples(valid_tracks, include_neighbors=True)
+
+    filtered_samples: list[EvaluationSample] = []
+    for sample in raw_samples:
+        if neighbor_radius_m is None and max_neighbors is None:
+            filtered_samples.append(sample)
+            continue
+        ref_x = sample.history[-1].x
+        ref_y = sample.history[-1].y
+        scored_nbrs: list[tuple[float, str, tuple[TrajectoryObservation, ...]]] = []
+        for nbr_id, nbr_seq in sample.neighbor_trajectories:
+            if not nbr_seq:
+                continue
+            dist = math.hypot(nbr_seq[-1].x - ref_x, nbr_seq[-1].y - ref_y)
+            if neighbor_radius_m is not None and dist > neighbor_radius_m:
+                continue
+            scored_nbrs.append((dist, nbr_id, nbr_seq))
+        scored_nbrs.sort(key=lambda item: (item[0], item[1]))
+        if max_neighbors is not None:
+            scored_nbrs = scored_nbrs[:max_neighbors]
+        filtered_samples.append(
+            EvaluationSample(
+                agent_id=sample.agent_id,
+                reference_step=sample.reference_step,
+                reference_timestamp=sample.reference_timestamp,
+                history=sample.history,
+                ground_truth_future=sample.ground_truth_future,
+                cohort=sample.cohort,
+                neighbor_trajectories=tuple((nid, nseq) for _, nid, nseq in scored_nbrs),
+            )
+        )
+
+    return DatasetQualityReport(
+        total_agents=len(tracks),
+        valid_agents=len(valid_tracks),
+        rejected_agents=len(tracks) - len(valid_tracks),
+        accepted_samples=len(filtered_samples),
+        skipped_samples=skipped_samples,
+        rejected_samples=len(rejection_reasons) - skipped_samples,
+        rejection_reasons=rejection_reasons,
+        samples=filtered_samples,
+    )
+
+
+def load_simulation_samples_by_split(
+    manifests_dir: str | Path,
+    split_assignments: Mapping[str, str],
+    *,
+    history_length: int = 8,
+    prediction_horizon: int = 12,
+    stride: int = 1,
+    neighbor_radius_m: float | None = None,
+    max_neighbors: int | None = None,
+) -> dict[str, list[EvaluationSample]]:
+    """Load recorded GenEvac simulation runs into split-partitioned multi-agent EvaluationSamples.
+
+    Preserves run-level and layout-level split boundaries so windows from the same
+    run/layout never cross splits.
+    """
+    from genevac.data.simulation.manifest import list_manifests, load_manifest
+    from genevac.prediction.simulation_preprocess import (
+        filter_valid_records,
+        group_by_pedestrian,
+        load_run_records,
+        to_trajectory_observation,
+    )
+
+    by_split: dict[str, list[EvaluationSample]] = {"train": [], "val": [], "test": []}
+    for mfst_path in list_manifests(Path(manifests_dir)):
+        manifest = load_manifest(mfst_path)
+        run_id = manifest.get("run_id")
+        if run_id not in split_assignments:
+            continue
+        split_name = split_assignments[run_id]
+        traj_file = Path(manifest["trajectory_file"])
+        if not traj_file.is_file():
+            continue
+        records = filter_valid_records(load_run_records(traj_file))
+        grouped = group_by_pedestrian(records)
+        tracks: dict[str, list[TrajectoryObservation]] = {}
+        for ped_id, recs in grouped.items():
+            # Keep active trajectory observations (and first evacuated point if present)
+            obs_list: list[TrajectoryObservation] = []
+            for idx, rec in enumerate(recs):
+                obs_list.append(to_trajectory_observation(rec, idx))
+            if len(obs_list) >= 2:
+                tracks[ped_id] = obs_list
+        quality = build_multi_agent_samples(
+            tracks,
+            history_length=history_length,
+            prediction_horizon=prediction_horizon,
+            stride=stride,
+            neighbor_radius_m=neighbor_radius_m,
+            max_neighbors=max_neighbors,
+        )
+        by_split.setdefault(split_name, []).extend(quality.samples)
+    return by_split
+
