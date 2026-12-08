@@ -67,6 +67,8 @@ def calculate_fde(
 
     gt_final = ground_truth[-1]
     pr_final = predicted[-1]
+    if len(gt_final) != 2 or len(pr_final) != 2:
+        raise ValueError("Final points must be (x, y) tuples.")
     gx, gy = float(gt_final[0]), float(gt_final[1])
     px, py = float(pr_final[0]), float(pr_final[1])
     if not (math.isfinite(gx) and math.isfinite(gy) and math.isfinite(px) and math.isfinite(py)):
@@ -76,10 +78,20 @@ def calculate_fde(
 
 
 def calculate_prediction_coverage(matched_count: int, expected_count: int) -> float:
-    """Compute prediction coverage ratio in range [0.0, 1.0]."""
-    if expected_count <= 0:
-        return 0.0
+    """Compute prediction coverage ratio in range [0.0, 1.0].
+
+    Returns ``float('nan')`` when ``expected_count == 0`` (coverage is undefined
+    when zero predictions are expected; never silently coerced to ``0.0``).
+    """
+    if isinstance(matched_count, bool) or not isinstance(matched_count, int):
+        raise ValueError(f"matched_count must be an int, got {matched_count!r}")
+    if isinstance(expected_count, bool) or not isinstance(expected_count, int):
+        raise ValueError(f"expected_count must be an int, got {expected_count!r}")
     if matched_count < 0:
         raise ValueError("matched_count cannot be negative.")
+    if expected_count < 0:
+        raise ValueError("expected_count cannot be negative.")
+    if expected_count == 0:
+        return float("nan")
     return min(1.0, max(0.0, matched_count / expected_count))
 

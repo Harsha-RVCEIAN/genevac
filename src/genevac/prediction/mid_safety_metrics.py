@@ -17,6 +17,7 @@ import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from genevac.environment.models import Building
+from genevac.metrics.trajectory import calculate_prediction_coverage
 from genevac.prediction.controller import _continuous_segment_min_distance
 from genevac.prediction.data_contract import TrajectoryPrediction, TrajectorySnapshot
 from genevac.prediction.safety import _segment_intersects_box
@@ -191,6 +192,17 @@ def audit_trajectory_geometry(
 
     wall_boxes = [obs.bounds for obs in env_map.obstacles if obs.id in wall_id_set]
     obstacle_boxes = [obs.bounds for obs in env_map.obstacles if obs.id in obstacle_id_set]
+
+    if not prediction.predictions:
+        return TrajectoryGeometryAudit(
+            agent_id=prediction.agent_id,
+            horizon=0,
+            wall_violation_steps=0,
+            obstacle_violation_steps=0,
+            boundary_violation_steps=0,
+            historical_neighbor_violation_steps=0,
+            any_geometric_violation_steps=0,
+        )
 
     obs_seq = snapshot.trajectories.get(prediction.agent_id, ())
     if obs_seq:
@@ -377,8 +389,15 @@ def audit_trajectory_displacement(
         )
 
     disps: List[float] = []
-    for rp, cp in zip(raw_prediction.predictions, corrected_prediction.predictions):
-        disps.append(math.hypot(float(cp.x) - float(rp.x), float(cp.y) - float(rp.y)))
+    for idx, (rp, cp) in enumerate(zip(raw_prediction.predictions, corrected_prediction.predictions)):
+        if abs(float(rp.timestamp) - float(cp.timestamp)) > 1e-4:
+            raise ValueError(
+                f"Timestamp mismatch at step {idx}: raw={rp.timestamp}, corrected={cp.timestamp}"
+            )
+        rx, ry, cx, cy = float(rp.x), float(rp.y), float(cp.x), float(cp.y)
+        if not (math.isfinite(rx) and math.isfinite(ry) and math.isfinite(cx) and math.isfinite(cy)):
+            raise ValueError(f"Non-finite coordinates at step {idx}: raw=({rx},{ry}), corrected=({cx},{cy})")
+        disps.append(math.hypot(cx - rx, cy - ry))
 
     changed = [d for d in disps if d > change_epsilon_m]
     max_d = max(disps) if disps else 0.0
@@ -404,12 +423,13 @@ def evaluate_aligned_ground_truth_accuracy(
     authoritative_positions_by_timestamp: Mapping[float, Tuple[float, float]],
     *,
     timestamp_tolerance_s: float = 1e-4,
-) -> Optional[Dict[str, float]]:
-    """Compute ADE and FDE strictly against aligned genuine future simulation observations.
+) -> Optional[Dict[str, Any]]:
+    """Compute simulator-relative ADE/FDE strictly against aligned genuine future observations.
 
     Returns ``None`` if no future predicted timestamps align with genuine authoritative
     observations (e.g., pedestrian already evacuated before the first predicted timestamp).
-    Never uses predictions as ground truth.
+    Never uses predictions as ground truth and never labels simulator-relative accuracy
+    as real-world forecasting accuracy.
     """
     if not authoritative_positions_by_timestamp or not prediction.predictions:
         return None
@@ -436,9 +456,13 @@ def evaluate_aligned_ground_truth_accuracy(
     return {
         "aligned_steps": float(len(errors)),
         "horizon": float(len(prediction.predictions)),
+        "prediction_coverage": calculate_prediction_coverage(len(errors), len(prediction.predictions)),
         "full_horizon_aligned": 1.0 if full_horizon_aligned else 0.0,
         "ade_m": sum(errors) / len(errors),
         "fde_m": errors[-1],
+        "last_aligned_error_m": errors[-1],
+        "full_horizon_fde_m": errors[-1] if full_horizon_aligned else None,
+        "evaluation_basis": "simulator_relative_not_real_world",
     }
 
 

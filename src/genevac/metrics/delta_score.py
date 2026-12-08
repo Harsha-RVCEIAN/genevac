@@ -98,7 +98,7 @@ class MultiMetricDeltaReport:
 
     @property
     def all_valid(self) -> bool:
-        return all(res.is_valid for res in self.comparisons.values())
+        return bool(self.comparisons) and all(res.is_valid for res in self.comparisons.values())
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -291,6 +291,8 @@ def compare_multiple_metrics(
     for spec in metric_specs:
         if "baseline_ersi" in spec and "candidate_ersi" in spec:
             key = str(spec.get("metric_name", "ERSI"))
+            if key in results:
+                raise ValueError(f"Duplicate metric_name in compare_multiple_metrics: {key!r}")
             results[key] = calculate_ersi_delta(
                 spec["baseline_ersi"],
                 spec["candidate_ersi"],
@@ -298,6 +300,8 @@ def compare_multiple_metrics(
             )
         else:
             name = str(spec["metric_name"])
+            if name in results:
+                raise ValueError(f"Duplicate metric_name in compare_multiple_metrics: {name!r}")
             direction = spec.get("directionality", MetricDirection.NEUTRAL)
             if isinstance(direction, str):
                 direction = MetricDirection(direction)

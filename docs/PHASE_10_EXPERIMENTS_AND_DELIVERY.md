@@ -6,6 +6,11 @@
 **Status:** COMPLETE & PERSISTED  
 **Artifact Directory:** `data/experiments/phase10/`  
 
+> **Metrics Freeze Audit Clarification (Post-Phase 10):** The historical results preserved below validate end-to-end execution of the earlier `ScenarioComparisonRunner` and analytics pipeline, **not** completed evacuations or real-world trajectory forecasting accuracy:
+> 1. All 18 study runs across Studies 1–3 executed only `40` steps (`dt = 0.1 s`, `4.0 s` simulated duration), terminated at `MAX_STEPS_REACHED`, and recorded **0 evacuations** (`clearance_time: UNAVAILABLE`, `exit_throughput: UNAVAILABLE`).
+> 2. Studies 1–3 used `deterministic_duplicate` repetitions (`2` identical runs per scenario; `± 0.000` reflects zero deterministic variance, not independent stochastic trials) on the earlier straight-line kinematic engine (no obstacle detour or bottleneck physics).
+> 3. Section 3 evaluated **12 overlapping sliding-window samples** (`T_obs = 6`, `H = 10`) generated from that constant-velocity simulation (yielding CV `ADE = 0.0000 m`). For real-world trajectory forecasting evidence and completed multi-seed evacuations, see `docs/reports/METRICS_FINAL_VALIDATION_REPORT.md` and `data/processed/real_world/reports/`.
+
 ---
 
 ## 1. Executive Summary & Scientific Methodology

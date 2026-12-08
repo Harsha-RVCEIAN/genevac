@@ -20,7 +20,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Sequence
 
-from genevac.metrics import calculate_ade, calculate_fde
+from genevac.metrics import calculate_ade, calculate_fde, calculate_prediction_coverage
 from genevac.prediction.baseline import ConstantVelocityPredictor
 from genevac.prediction.data_contract import (
     TrajectoryObservation,
@@ -34,6 +34,19 @@ from genevac.prediction.interfaces import (
     invoke_predictor,
     invoke_stochastic_predictor,
 )
+
+
+def _sanitize_for_json(value: Any) -> Any:
+    """Recursively convert non-finite floats (NaN/Inf) to None for strict standard JSON."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _sanitize_for_json(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_sanitize_for_json(v) for v in value]
+    if isinstance(value, tuple):
+        return [_sanitize_for_json(v) for v in value]
+    return value
 
 
 @dataclass(frozen=True)
@@ -128,6 +141,8 @@ class AggregateEvaluationReport:
     horizon_mean_errors: list[float]
     cohort_metrics: dict[str, dict[str, float]]
     results: list[TrajectoryEvaluationResult] = field(default_factory=list)
+    weighted_mean_ade: float = float("nan")
+    prediction_coverage: float = float("nan")
 
     def to_dict(self) -> dict[str, Any]:
         """Convert report to dictionary (excluding verbose individual results by default or including them)."""
@@ -140,20 +155,22 @@ class AggregateEvaluationReport:
             "partial_samples": self.partial_samples,
             "failed_samples": self.failed_samples,
             "mean_ade": self.mean_ade,
+            "weighted_mean_ade": self.weighted_mean_ade,
             "median_ade": self.median_ade,
             "mean_fde": self.mean_fde,
             "median_fde": self.median_fde,
+            "prediction_coverage": self.prediction_coverage,
             "horizon_mean_errors": self.horizon_mean_errors,
             "cohort_metrics": self.cohort_metrics,
             "results": res_list,
         }
 
     def save_json(self, path: str | Path) -> None:
-        """Save aggregate report to a JSON file."""
+        """Save aggregate report to a strict standard JSON file (non-finite floats -> null)."""
         p = Path(path)
         p.parent.mkdir(parents=True, exist_ok=True)
         with open(p, "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, indent=2)
+            json.dump(_sanitize_for_json(self.to_dict()), f, indent=2, allow_nan=False)
 
     def save_csv(self, path: str | Path) -> None:
         """Save per-trajectory evaluation results to a CSV file."""
@@ -248,10 +265,16 @@ class SampleGenerator:
         """
         samples: list[EvaluationSample] = []
         cohort_map = cohort_map or {}
-        ts_index_cache: dict[str, list[float]] = {
-            aid: [float(o.timestamp) for o in seq]
-            for aid, seq in trajectories.items()
-        }
+        ts_index_cache: dict[str, list[float]] = {}
+        for aid, seq in trajectories.items():
+            ts_list = [float(o.timestamp) for o in seq]
+            for i in range(1, len(ts_list)):
+                if ts_list[i] <= ts_list[i - 1]:
+                    raise ValueError(
+                        f"Non-chronological or duplicate timestamps for agent '{aid}': "
+                        f"{ts_list[i]} <= {ts_list[i - 1]} at index {i}."
+                    )
+            ts_index_cache[aid] = ts_list
 
         for agent_id, obs_seq in trajectories.items():
             if len(obs_seq) < self.history_length + 1:
@@ -478,30 +501,36 @@ class PredictionEvaluator:
     def _align_prediction_with_ground_truth(
         prediction: TrajectoryPrediction,
         sample: EvaluationSample,
+        *,
+        timestamp_tolerance_s: float = 1e-4,
     ) -> tuple[list[tuple[float, float]], list[tuple[float, float]], list[float]]:
-        """Align predicted points to ground-truth observations by timestamp (with safe fallback)."""
-        pred_map: dict[float, tuple[float, float]] = {
-            round(p.timestamp, 6): (p.x, p.y) for p in prediction.predictions
-        }
+        """Align predicted points to ground-truth observations strictly by timestamp.
+
+        Never falls back to blind array-position zipping when timestamps do not match.
+        """
+        pred_items = [(float(p.timestamp), float(p.x), float(p.y)) for p in prediction.predictions]
+        used_pred_indices: set[int] = set()
         matched_gt: list[tuple[float, float]] = []
         matched_pred: list[tuple[float, float]] = []
         horizon_errors: list[float] = []
 
         for gt_obs in sample.ground_truth_future:
-            gt_key = round(gt_obs.timestamp, 6)
-            if gt_key in pred_map:
-                pred_pt = pred_map[gt_key]
-                matched_gt.append((gt_obs.x, gt_obs.y))
-                matched_pred.append(pred_pt)
-                horizon_errors.append(math.hypot(gt_obs.x - pred_pt[0], gt_obs.y - pred_pt[1]))
-
-        if not matched_gt and len(prediction.predictions) == len(sample.ground_truth_future):
-            matched_gt = [(obs.x, obs.y) for obs in sample.ground_truth_future]
-            matched_pred = [(p.x, p.y) for p in prediction.predictions]
-            horizon_errors = [
-                math.hypot(gt[0] - pr[0], gt[1] - pr[1])
-                for gt, pr in zip(matched_gt, matched_pred)
-            ]
+            gt_t = float(gt_obs.timestamp)
+            best_idx = -1
+            best_dt = float("inf")
+            for p_idx, (pt_t, _, _) in enumerate(pred_items):
+                if p_idx in used_pred_indices:
+                    continue
+                dt = abs(pt_t - gt_t)
+                if dt <= timestamp_tolerance_s and dt < best_dt:
+                    best_dt = dt
+                    best_idx = p_idx
+            if best_idx >= 0:
+                used_pred_indices.add(best_idx)
+                _, px, py = pred_items[best_idx]
+                matched_gt.append((float(gt_obs.x), float(gt_obs.y)))
+                matched_pred.append((px, py))
+                horizon_errors.append(math.hypot(float(gt_obs.x) - px, float(gt_obs.y) - py))
 
         return matched_gt, matched_pred, horizon_errors
 
@@ -511,6 +540,26 @@ class PredictionEvaluator:
         sample: EvaluationSample,
         sample_id: str,
     ) -> TrajectoryEvaluationResult:
+        if prediction.agent_id != sample.agent_id:
+            return TrajectoryEvaluationResult(
+                sample_id=sample_id,
+                agent_id=sample.agent_id,
+                cohort=sample.cohort,
+                reference_timestamp=sample.reference_timestamp,
+                history_length=len(sample.history),
+                ground_truth_length=len(sample.ground_truth_future),
+                predicted_length=len(prediction.predictions),
+                matched_points=0,
+                ade=float("nan"),
+                fde=float("nan"),
+                horizon_errors=[],
+                status="FAILED",
+                error_message=(
+                    f"Prediction agent_id mismatch: expected '{sample.agent_id}', "
+                    f"got '{prediction.agent_id}'."
+                ),
+            )
+
         matched_gt, matched_pred, horizon_errors = self._align_prediction_with_ground_truth(
             prediction, sample
         )
@@ -614,13 +663,20 @@ class PredictionEvaluator:
     ) -> AggregateEvaluationReport:
         valid_ades: list[float] = []
         valid_fdes: list[float] = []
+        weighted_error_sum = 0.0
+        total_matched_points = 0
+        total_expected_points = 0
         horizon_error_buckets: dict[int, list[float]] = {}
         cohort_buckets: dict[str, dict[str, list[float]]] = {}
 
         for res in results:
+            total_expected_points += max(0, int(res.ground_truth_length))
             if math.isfinite(res.ade) and math.isfinite(res.fde):
                 valid_ades.append(res.ade)
                 valid_fdes.append(res.fde)
+                if res.matched_points > 0:
+                    weighted_error_sum += res.ade * res.matched_points
+                    total_matched_points += res.matched_points
 
                 for step_idx, err in enumerate(res.horizon_errors):
                     horizon_error_buckets.setdefault(step_idx, []).append(err)
@@ -630,9 +686,11 @@ class PredictionEvaluator:
                 c_dict["fde"].append(res.fde)
 
         mean_ade = statistics.fmean(valid_ades) if valid_ades else float("nan")
+        weighted_mean_ade = (weighted_error_sum / total_matched_points) if total_matched_points > 0 else float("nan")
         median_ade = statistics.median(valid_ades) if valid_ades else float("nan")
         mean_fde = statistics.fmean(valid_fdes) if valid_fdes else float("nan")
         median_fde = statistics.median(valid_fdes) if valid_fdes else float("nan")
+        pred_coverage = calculate_prediction_coverage(total_matched_points, total_expected_points)
 
         horizon_means: list[float] = []
         for step_idx in sorted(horizon_error_buckets.keys()):
@@ -656,7 +714,7 @@ class PredictionEvaluator:
         return AggregateEvaluationReport(
             total_samples=total_samples,
             evaluated_samples=len(valid_ades),
-            skipped_samples=total_samples - len(valid_ades),
+            skipped_samples=max(0, total_samples - len(valid_ades) - failed),
             successful_samples=successful,
             partial_samples=partial,
             failed_samples=failed,
@@ -667,6 +725,8 @@ class PredictionEvaluator:
             horizon_mean_errors=horizon_means,
             cohort_metrics=cohort_metrics,
             results=results,
+            weighted_mean_ade=weighted_mean_ade,
+            prediction_coverage=pred_coverage,
         )
 
     def evaluate_samples(

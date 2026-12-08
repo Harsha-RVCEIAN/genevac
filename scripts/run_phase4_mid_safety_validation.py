@@ -931,7 +931,7 @@ def main() -> None:
         }
         json_path = OUT_DIR / "phase4_mid_safety_results.json"
         md_path = OUT_DIR / "PHASE4_MID_SAFETY_REPORT.md"
-        json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        json_path.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
         _write_markdown_report(payload, md_path)
         print(f"[Phase 4] Saved JSON report: {json_path}", flush=True)
         print(f"[Phase 4] Saved Markdown report: {md_path}", flush=True)

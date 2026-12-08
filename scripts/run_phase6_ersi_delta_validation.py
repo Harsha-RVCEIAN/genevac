@@ -174,6 +174,8 @@ def run_experiment_1_route_comparison() -> Dict[str, Any]:
             world_bounds=bounds,
             obstacles=obs_boxes,
             target_exit=target_exit,
+            # Route A intentionally tests a tight 0.20 m squeeze corridor below the 0.30 m default
+            min_static_clearance=0.15,
             config=cfg,
             provenance={
                 "route_name": name,
@@ -272,8 +274,10 @@ def run_experiment_2_clearance_sensitivity() -> Dict[str, Any]:
     records: List[Dict[str, Any]] = []
     ersi_objs = []
     for label, box in configs:
+        # Scenario 3 intentionally tests tight 0.25 m clearance (< 0.30 m default) while
+        # Scenario 4 collides directly (0.00 m -> RC08 & RC12 FAIL -> INFEASIBLE).
         summary = validate_evacuation_path(
-            path, world_bounds=bounds, obstacles=[box], target_exit=target_exit
+            path, world_bounds=bounds, obstacles=[box], target_exit=target_exit, min_static_clearance=0.15
         )
         min_obs_c, min_wall_c = _min_path_clearance_to_boxes_and_walls(path, bounds, [box])
         min_c = min(min_obs_c, min_wall_c)
@@ -287,6 +291,7 @@ def run_experiment_2_clearance_sensitivity() -> Dict[str, Any]:
             world_bounds=bounds,
             obstacles=[box],
             target_exit=target_exit,
+            min_static_clearance=0.15,
             config=cfg,
             provenance={"scenario": label, "visibility_protocol": "explicit_clear_air_reference_10m_no_smoke_model"},
         )
@@ -491,9 +496,15 @@ def main() -> int:
     exp2 = run_experiment_2_clearance_sensitivity()
     exp3 = run_experiment_3_crowd_density_sensitivity()
 
-    (OUT_DIR / "phase6_experiment1_route_comparison.json").write_text(json.dumps(exp1, indent=2), encoding="utf-8")
-    (OUT_DIR / "phase6_experiment2_clearance_sensitivity.json").write_text(json.dumps(exp2, indent=2), encoding="utf-8")
-    (OUT_DIR / "phase6_experiment3_crowd_density_sensitivity.json").write_text(json.dumps(exp3, indent=2), encoding="utf-8")
+    (OUT_DIR / "phase6_experiment1_route_comparison.json").write_text(
+        json.dumps(exp1, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    (OUT_DIR / "phase6_experiment2_clearance_sensitivity.json").write_text(
+        json.dumps(exp2, indent=2, allow_nan=False), encoding="utf-8"
+    )
+    (OUT_DIR / "phase6_experiment3_crowd_density_sensitivity.json").write_text(
+        json.dumps(exp3, indent=2, allow_nan=False), encoding="utf-8"
+    )
 
     # Write concise Markdown summary
     md_lines = [
