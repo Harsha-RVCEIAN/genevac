@@ -23,6 +23,7 @@ from genevac.environment.geometry import (
     Wall,
     WallAlignment,
     WallType,
+    rectangles_intersect,
     segment_intersects_rect,
     segments_overlap,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "Doorway",
     "Obstacle",
     "Exit",
+    "SpawnRegion",
     "Building",
 ]
 
@@ -103,13 +105,16 @@ class Obstacle:
     """A static rectangular obstacle within the building."""
 
     id: str
-    bounds: Rectangle
+    bounds: Union[Rectangle, Tuple[float, float, float, float]]
 
     def __post_init__(self) -> None:
         if not self.id or not isinstance(self.id, str):
             raise ValueError(f"Obstacle ID must be a non-empty string, got {self.id!r}")
-        if not isinstance(self.bounds, Rectangle):
-            raise TypeError(f"bounds must be a Rectangle, got {type(self.bounds)}")
+        if isinstance(self.bounds, (tuple, list)) and len(self.bounds) == 4:
+            min_x, min_y, max_x, max_y = (float(v) for v in self.bounds)
+            object.__setattr__(self, "bounds", Rectangle(min_x, min_y, max_x - min_x, max_y - min_y))
+        elif not isinstance(self.bounds, Rectangle):
+            raise TypeError(f"bounds must be a Rectangle or 4-tuple, got {type(self.bounds)}")
 
     @property
     def x(self) -> float:
@@ -167,6 +172,29 @@ class Exit:
 
 
 @dataclass
+class SpawnRegion:
+    """A designated spatial zone for pedestrian spawning within a building."""
+
+    id: str
+    bounds: Rectangle
+    walkable_area_id: str
+    weight: float = 1.0
+
+    def __post_init__(self) -> None:
+        if not self.id or not isinstance(self.id, str):
+            raise ValueError(f"SpawnRegion ID must be a non-empty string, got {self.id!r}")
+        if not isinstance(self.bounds, Rectangle):
+            raise TypeError(f"bounds must be a Rectangle, got {type(self.bounds)}")
+        if not self.walkable_area_id or not isinstance(self.walkable_area_id, str):
+            raise ValueError(
+                f"walkable_area_id must be a non-empty string, got {self.walkable_area_id!r}"
+            )
+        self.weight = float(self.weight)
+        if self.weight <= 0.0:
+            raise ValueError(f"SpawnRegion weight must be strictly positive (> 0), got {self.weight}")
+
+
+@dataclass
 class Building:
     """Top-level environment representation containing all building components."""
 
@@ -178,6 +206,8 @@ class Building:
     obstacles: list[Obstacle] = field(default_factory=list)
     exits: list[Exit] = field(default_factory=list)
     doorways: list[Doorway] = field(default_factory=list)
+    spawn_regions: list[SpawnRegion] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.id or not isinstance(self.id, str):
@@ -189,12 +219,33 @@ class Building:
         if self.height <= 0:
             raise ValueError(f"Building height must be strictly positive (> 0), got {self.height}")
 
+        self.walkable_areas = list(self.walkable_areas)
+        self.walls = list(self.walls)
+        self.obstacles = list(self.obstacles)
+        self.exits = list(self.exits)
+        self.doorways = list(self.doorways)
+        self.spawn_regions = list(self.spawn_regions)
+        if not isinstance(self.metadata, dict):
+            try:
+                self.metadata = dict(self.metadata)
+            except Exception:
+                self.metadata = {}
+
         self.validate()
 
     @property
     def exterior_boundary(self) -> Rectangle:
         """Bounding rectangle of the entire building."""
         return Rectangle(0.0, 0.0, self.width, self.height)
+
+    @property
+    def complexity_score(self) -> float:
+        """Return the layout complexity score [0.0, 1.0], from metadata or calculated on demand."""
+        if isinstance(self.metadata, dict) and "complexity_score" in self.metadata:
+            return float(self.metadata["complexity_score"])
+        from genevac.environment.generation.complexity import compute_layout_complexity
+
+        return compute_layout_complexity(self).score
 
     def get_walkable_area(self, area_id: str) -> Optional[WalkableArea]:
         """Look up a walkable area by its ID."""
@@ -215,6 +266,13 @@ class Building:
         for ex in self.exits:
             if ex.id == exit_id:
                 return ex
+        return None
+
+    def get_spawn_region(self, spawn_region_id: str) -> Optional[SpawnRegion]:
+        """Look up a spawn region by its ID."""
+        for sr in self.spawn_regions:
+            if sr.id == spawn_region_id:
+                return sr
         return None
 
     def get_wall(self, wall_id: str) -> Optional[Wall]:
@@ -249,6 +307,7 @@ class Building:
             ("obstacles", self.obstacles),
             ("exits", self.exits),
             ("doorways", self.doorways),
+            ("spawn_regions", self.spawn_regions),
         ]:
             category_ids: set[str] = set()
             for item in collection:
@@ -309,8 +368,23 @@ class Building:
                     f"Walkable area network is disconnected: unreachable areas {unreachable}"
                 )
 
+        # 3b. Verify distinct walkable areas do not overlap in 2D space
+        for i in range(len(self.walkable_areas)):
+            for j in range(i + 1, len(self.walkable_areas)):
+                a1 = self.walkable_areas[i]
+                a2 = self.walkable_areas[j]
+                if rectangles_intersect(a1.bounds, a2.bounds):
+                    raise ValueError(
+                        f"Distinct walkable areas '{a1.id}' and '{a2.id}' overlap in 2D space"
+                    )
+
         # 4. Walls bounds and physical footprint check
         for wall in self.walls:
+            if math.isclose(wall.start.x, wall.end.x, abs_tol=EPSILON) and math.isclose(wall.start.y, wall.end.y, abs_tol=EPSILON):
+                raise ValueError(
+                    f"Wall '{wall.id}' has degenerate zero length: ({wall.start.x}, {wall.start.y}) == ({wall.end.x}, {wall.end.y})"
+                )
+
             for pt_name, pt in [("start", wall.start), ("end", wall.end)]:
                 if (
                     pt.x < -EPSILON
@@ -336,8 +410,9 @@ class Building:
                     f"[{fp.top:.2f}, {fp.bottom:.2f}] extends outside building bounds [0.0, {self.width}] x [0.0, {self.height}]"
                 )
 
-        # 5. Obstacles bounds check
-        for obs in self.obstacles:
+        # 5. Obstacles bounds and non-overlapping check
+        for i in range(len(self.obstacles)):
+            obs = self.obstacles[i]
             if (
                 obs.bounds.left < -EPSILON
                 or obs.bounds.right > self.width + EPSILON
@@ -348,6 +423,50 @@ class Building:
                     f"Obstacle '{obs.id}' extends outside building bounds "
                     f"[0.0, {self.width}] x [0.0, {self.height}]"
                 )
+
+            # Pairwise non-overlapping verification among obstacles
+            for j in range(i + 1, len(self.obstacles)):
+                other_obs = self.obstacles[j]
+                if rectangles_intersect(obs.bounds, other_obs.bounds):
+                    raise ValueError(
+                        f"Obstacles '{obs.id}' and '{other_obs.id}' overlap in 2D space"
+                    )
+
+            # Obstacles must not penetrate solid walls
+            for wall in self.walls:
+                if wall.alignment == WallAlignment.CENTER:
+                    # For interior walls with centered alignment, the wall centerline separates adjacent spaces.
+                    # An obstacle penetrates the wall if it strictly straddles the wall centerline.
+                    seg = wall.segment
+                    if math.isclose(seg.start.y, seg.end.y, abs_tol=EPSILON):
+                        y_wall = seg.start.y
+                        x_min = min(seg.start.x, seg.end.x)
+                        x_max = max(seg.start.x, seg.end.x)
+                        if max(obs.bounds.left, x_min) < min(obs.bounds.right, x_max) - EPSILON:
+                            if obs.bounds.top < y_wall - EPSILON and obs.bounds.bottom > y_wall + EPSILON:
+                                raise ValueError(
+                                    f"Obstacle '{obs.id}' penetrates physical footprint of solid wall '{wall.id}'"
+                                )
+                    elif math.isclose(seg.start.x, seg.end.x, abs_tol=EPSILON):
+                        x_wall = seg.start.x
+                        y_min = min(seg.start.y, seg.end.y)
+                        y_max = max(seg.start.y, seg.end.y)
+                        if max(obs.bounds.top, y_min) < min(obs.bounds.bottom, y_max) - EPSILON:
+                            if obs.bounds.left < x_wall - EPSILON and obs.bounds.right > x_wall + EPSILON:
+                                raise ValueError(
+                                    f"Obstacle '{obs.id}' penetrates physical footprint of solid wall '{wall.id}'"
+                                )
+                    else:
+                        if rectangles_intersect(obs.bounds, wall.footprint):
+                            raise ValueError(
+                                f"Obstacle '{obs.id}' penetrates physical footprint of solid wall '{wall.id}'"
+                            )
+                else:
+                    # Exterior or directional wall: footprint represents the solid barrier
+                    if rectangles_intersect(obs.bounds, wall.footprint):
+                        raise ValueError(
+                            f"Obstacle '{obs.id}' penetrates physical footprint of solid wall '{wall.id}'"
+                        )
 
         # Helper for point in rectangle with tolerance
         def _rect_contains_point(rect: Rectangle, pt: Point) -> bool:
@@ -488,3 +607,42 @@ class Building:
                     raise ValueError(
                         f"Exit '{ex.id}' opening is blocked by obstacle '{obs.id}'"
                     )
+
+        # 8. Spawn regions validation
+        for sr in self.spawn_regions:
+            for pt_name, pt in [
+                ("top-left", Point(sr.bounds.left, sr.bounds.top)),
+                ("bottom-right", Point(sr.bounds.right, sr.bounds.bottom)),
+            ]:
+                if (
+                    pt.x < -EPSILON
+                    or pt.x > self.width + EPSILON
+                    or pt.y < -EPSILON
+                    or pt.y > self.height + EPSILON
+                ):
+                    raise ValueError(
+                        f"Spawn region '{sr.id}' {pt_name} point ({pt.x}, {pt.y}) extends outside building bounds"
+                    )
+
+            if sr.walkable_area_id not in known_area_ids:
+                raise ValueError(
+                    f"Spawn region '{sr.id}' references non-existent walkable area '{sr.walkable_area_id}'"
+                )
+
+            target_area = area_map[sr.walkable_area_id]
+            if not (
+                target_area.bounds.left - EPSILON <= sr.bounds.left
+                and sr.bounds.right <= target_area.bounds.right + EPSILON
+                and target_area.bounds.top - EPSILON <= sr.bounds.top
+                and sr.bounds.bottom <= target_area.bounds.bottom + EPSILON
+            ):
+                raise ValueError(
+                    f"Spawn region '{sr.id}' bounds [{sr.bounds.left:.2f}, {sr.bounds.right:.2f}] x "
+                    f"[{sr.bounds.top:.2f}, {sr.bounds.bottom:.2f}] extend outside associated walkable area "
+                    f"'{sr.walkable_area_id}' [{target_area.bounds.left:.2f}, {target_area.bounds.right:.2f}] x "
+                    f"[{target_area.bounds.top:.2f}, {target_area.bounds.bottom:.2f}]"
+                )
+
+        # 9. Metadata validation
+        if not isinstance(self.metadata, dict):
+            raise TypeError(f"Building metadata must be a dict, got {type(self.metadata).__name__}")

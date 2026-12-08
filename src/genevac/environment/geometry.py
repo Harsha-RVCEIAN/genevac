@@ -94,6 +94,26 @@ class Rectangle:
         """Bottom edge Y coordinate."""
         return self.y + self.height
 
+    @property
+    def min_x(self) -> float:
+        """Minimum X coordinate (left edge)."""
+        return self.left
+
+    @property
+    def min_y(self) -> float:
+        """Minimum Y coordinate (top edge)."""
+        return self.top
+
+    @property
+    def max_x(self) -> float:
+        """Maximum X coordinate (right edge)."""
+        return self.right
+
+    @property
+    def max_y(self) -> float:
+        """Maximum Y coordinate (bottom edge)."""
+        return self.bottom
+
     def contains_point(self, point: Point) -> bool:
         """Check if a point lies within or on the rectangle boundary."""
         return self.left <= point.x <= self.right and self.top <= point.y <= self.bottom
@@ -134,6 +154,11 @@ class LineSegment:
     def length(self) -> float:
         """Length of the segment in meters."""
         return self.start.distance_to(self.end)
+
+    @property
+    def midpoint(self) -> Point:
+        """Midpoint of the segment in meters."""
+        return Point((self.start.x + self.end.x) / 2.0, (self.start.y + self.end.y) / 2.0)
 
     def as_tuple(self) -> tuple[tuple[float, float], tuple[float, float]]:
         """Return ((x1, y1), (x2, y2)) coordinates."""
@@ -282,3 +307,13 @@ def segment_intersects_rect(seg: LineSegment, rect: Rectangle, eps: float = 1e-6
             return max(rect.top, seg_min_y) < min(rect.bottom, seg_max_y) - eps
 
     return False
+
+
+def rectangles_intersect(r1: Rectangle, r2: Rectangle, eps: float = 1e-6) -> bool:
+    """Check if two axis-aligned rectangles have strictly positive 2D area intersection (more than touching)."""
+    return not (
+        r1.right <= r2.left + eps
+        or r1.left >= r2.right - eps
+        or r1.bottom <= r2.top + eps
+        or r1.top >= r2.bottom - eps
+    )

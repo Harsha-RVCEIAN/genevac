@@ -48,6 +48,9 @@ if str(HARSHA_SRC) not in sys.path:
     sys.path.insert(0, str(HARSHA_SRC))
 
 import genevac.environment as h_env
+import genevac.environment.serialization as h_env_serial
+import genevac.environment.generation.factory as h_layout_factory
+import genevac.environment.generation.validation as h_layout_val
 import genevac.prediction.adapter as h_adapter
 import genevac.prediction.baseline as h_baseline
 import genevac.prediction.controller as h_controller
@@ -55,6 +58,7 @@ import genevac.prediction.data_contract as h_contract
 import genevac.prediction.mid as h_mid
 import genevac.prediction.social_training as h_social_train
 import genevac.analytics.heatmap as h_heatmap
+import genevac.visualization.layout_selector as h_layout_selector
 
 # Snapshot Harsha's genevac modules
 harsha_modules = {k: v for k, v in sys.modules.items() if k == "genevac" or k.startswith("genevac.")}
@@ -81,6 +85,8 @@ import genevac.visualization.coordinates as p_coords
 PAVAN = {
     "Point": p_geom.Point,
     "load_building": p_serial.load_building,
+    "building_from_dict": p_serial.building_from_dict,
+    "building_to_dict": p_serial.building_to_dict,
     "SimulationEngine": p_engine.SimulationEngine,
     "PedestrianRegistry": p_reg.PedestrianRegistry,
     "PedestrianState": p_models.PedestrianState,
@@ -235,6 +241,11 @@ class IntegratedSimulationApp:
         mid_predictor: Optional[h_mid.EvacuationMIDPredictor] = None,
         population_count: Optional[int] = None,
         seed: int = 42,
+        mid_checkpoint_path: Optional[str | Path] = None,
+        layout_family: Optional[str | h_layout_factory.LayoutFamily] = None,
+        layout_overrides: Optional[Dict[str, Any]] = None,
+        geometry_seed: Optional[int] = None,
+        start_in_launcher: bool = False,
     ) -> None:
         if population_count is not None:
             if isinstance(population_count, bool) or not isinstance(population_count, int) or population_count < 1:
@@ -243,6 +254,13 @@ class IntegratedSimulationApp:
                 )
         if isinstance(seed, bool) or not isinstance(seed, int):
             raise ValueError(f"seed must be an integer, got {seed!r}")
+        if geometry_seed is not None and (isinstance(geometry_seed, bool) or not isinstance(geometry_seed, int)):
+            raise ValueError(f"geometry_seed must be an integer or None, got {geometry_seed!r}")
+        if layout_family is not None and map_path is not None:
+            raise ValueError(
+                "Conflicting layout arguments: cannot specify both 'layout_family' and 'map_path'. "
+                "Provide either a procedural layout_family or an existing JSON map_path."
+            )
 
         self.width = width
         self.height = height
@@ -250,17 +268,36 @@ class IntegratedSimulationApp:
         self.dt = 0.1
         self.observation_interval = 0.4
         self.requested_population_count: Optional[int] = population_count
+        self.geometry_seed: int = int(geometry_seed) if geometry_seed is not None else int(seed)
         self._predictor_injected: bool = mid_predictor is not None
+        self._mid_checkpoint_path: Optional[str] = (
+            str(Path(mid_checkpoint_path)).replace("\\", "/") if mid_checkpoint_path is not None else None
+        )
 
-        # Resolve building map
-        default_map = PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"
-        self.map_path = Path(map_path) if map_path is not None else default_map
-        if not self.map_path.is_file():
-            raise FileNotFoundError(f"Building map not found: {self.map_path}")
+        # Layout provenance & canonical Building (single common Building contract)
+        self.layout_source: str = "json_map"
+        self.layout_family: Optional[h_layout_factory.LayoutFamily] = None
+        self.layout_outcome: Optional[h_layout_factory.ValidatedLayoutOutcome] = None
+        self.layout_validation_report: Optional[h_layout_val.LayoutValidationReport] = None
+        self.map_path: Optional[Path] = None
+        self.canonical_building: Any = None
+        self.building: Any = None
 
-        # Initialize Pavan's building and simulation engine
-        self.building = PAVAN["load_building"](self.map_path)
+        if layout_family is not None:
+            self._load_procedural_building(
+                layout_family=layout_family,
+                layout_overrides=layout_overrides,
+                geometry_seed=self.geometry_seed,
+            )
+        else:
+            default_map = PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"
+            resolved_map = Path(map_path) if map_path is not None else default_map
+            self._load_json_map_building(resolved_map)
+
         self.engine: Any = None
+        self._layout_selector_active: bool = bool(start_in_launcher)
+        self._layout_selector: Optional[h_layout_selector.LayoutSelectorScreen] = None
+        self._change_layout_btn_rect: Optional[pygame.Rect] = None
 
         # Viewport maps world to screen area excluding the right-hand panel
         sim_screen_w = max(400, self.width - self.SIDE_PANEL_WIDTH)
@@ -278,6 +315,7 @@ class IntegratedSimulationApp:
         self.renderer._draw_walkable_areas = self._draw_clean_walkable_areas
         self.renderer._draw_obstacles = self._draw_clean_obstacles
         self.renderer._draw_pedestrians = self._draw_pedestrians
+        self.renderer._draw_exits = self._draw_exits_with_labels
         self.renderer._draw_header = lambda *args, **kwargs: None
         self.renderer._draw_scale_bar = lambda *args, **kwargs: None
         self.renderer._draw_legend = lambda *args, **kwargs: None
@@ -307,13 +345,17 @@ class IntegratedSimulationApp:
         self.cv_predictor = h_baseline.ConstantVelocityPredictor()
         self.k_samples = 6
         self.prediction_horizon = 12
-        self.mid_predictor = (
-            mid_predictor
-            if mid_predictor is not None
-            else create_pretrained_mid_predictor(
+        if mid_predictor is not None:
+            self.mid_predictor = mid_predictor
+        elif mid_checkpoint_path is not None:
+            ckpt = Path(mid_checkpoint_path)
+            if not ckpt.is_file():
+                raise FileNotFoundError(f"MID checkpoint not found: {ckpt}")
+            self.mid_predictor = h_mid.EvacuationMIDPredictor.load_checkpoint(ckpt, device="cpu")
+        else:
+            self.mid_predictor = create_pretrained_mid_predictor(
                 k_samples=self.k_samples, horizon=self.prediction_horizon
             )
-        )
 
         # Part D: MID-Assisted & MID-Driven Decision Controllers (strictly decoupled safety layer)
         self.controller = h_controller.MIDAssistedDecisionAdapter(
@@ -418,8 +460,224 @@ class IntegratedSimulationApp:
 
         # Build initial simulation state
         self.reset_simulation()
+        if self._layout_selector_active:
+            self._open_layout_selector(allow_cancel=False)
         if pygame.get_init() and pygame.font.get_init():
             self._ensure_fonts()
+
+    @staticmethod
+    def _to_pavan_building(canonical_building: Any) -> Any:
+        """Adapt Harsha's canonical Building to Part 1's Building with zero geometric distortion."""
+        payload = h_env_serial.building_to_dict(canonical_building)
+        return PAVAN["building_from_dict"](payload)
+
+    def _load_procedural_building(
+        self,
+        layout_family: str | h_layout_factory.LayoutFamily,
+        layout_overrides: Optional[Dict[str, Any]] = None,
+        geometry_seed: int = 42,
+    ) -> None:
+        """Generate, validate, and adapt a procedural Building without mutating prior state on error."""
+        outcome = h_layout_factory.generate_layout(
+            layout_family,
+            overrides=layout_overrides,
+            seed=geometry_seed,
+            validate=True,
+            raise_on_error=True,
+        )
+        assert outcome.building is not None
+        pavan_bldg = self._to_pavan_building(outcome.building)
+        self.layout_source = "procedural"
+        self.layout_family = outcome.family
+        self.layout_outcome = outcome
+        self.layout_validation_report = outcome.validation_report
+        self.geometry_seed = int(geometry_seed)
+        self.map_path = None
+        self.canonical_building = outcome.building
+        self.building = pavan_bldg
+
+    def _load_json_map_building(self, map_path: Path) -> None:
+        """Load, validate, and adapt an existing JSON Building map."""
+        if not map_path.is_file():
+            raise FileNotFoundError(f"Building map not found: {map_path}")
+        canonical_bldg = h_env_serial.load_building(map_path)
+        val_report = h_layout_val.LayoutValidator().validate_layout(canonical_bldg)
+        pavan_bldg = PAVAN["load_building"](map_path)
+        self.layout_source = "json_map"
+        self.layout_family = None
+        self.layout_outcome = None
+        self.layout_validation_report = val_report
+        self.map_path = map_path
+        self.canonical_building = canonical_bldg
+        self.building = pavan_bldg
+
+    def _open_layout_selector(self, *, allow_cancel: bool = True) -> None:
+        """Pause active simulation and open the graphical layout selector & preview screen."""
+        if self.engine is not None and not self.engine.is_paused:
+            self.engine.pause()
+        initial_choice = (
+            self.layout_family.value
+            if (self.layout_source == "procedural" and self.layout_family is not None)
+            else h_layout_selector.JSON_MAP_CHOICE
+        )
+        self._layout_selector = h_layout_selector.LayoutSelectorScreen(
+            project_root=PROJECT_ROOT,
+            pavan_bridge=PAVAN,
+            initial_choice=initial_choice,
+            initial_map_path=self.map_path,
+            initial_population=self.requested_population_count if self.requested_population_count is not None else self._initial_population_count or 10,
+            initial_sim_seed=self.base_seed,
+            initial_geo_seed=self.geometry_seed,
+            allow_cancel=allow_cancel,
+        )
+        self._layout_selector_active = True
+
+    def switch_layout(
+        self,
+        *,
+        layout_family: Optional[str | h_layout_factory.LayoutFamily] = None,
+        layout_overrides: Optional[Dict[str, Any]] = None,
+        geometry_seed: Optional[int] = None,
+        map_path: Optional[str | Path] = None,
+        population_count: Optional[int] = None,
+        simulation_seed: Optional[int] = None,
+        update_population: bool = False,
+    ) -> Tuple[bool, List[str]]:
+        """Safely switch layouts without restarting the application.
+
+        Executes all 9 lifecycle steps atomically:
+        1. Pause active simulation.
+        2. Generate (or load) new Building.
+        3. Validate geometry and reachability (if invalid, keep previous simulation untouched).
+        4. Swap Building, Part 2 environment, heatmap grid, controllers, and viewport.
+        5. Reinitialize pedestrian cohort & SimulationEngine.
+        6. Reset prediction, trajectory, decision, and baseline caches.
+        7. Reset selected pedestrian state.
+        8. Update window title / viewport.
+        9. Ready / resume the new simulation.
+        """
+        if layout_family is not None and map_path is not None:
+            return False, ["Cannot specify both layout_family and map_path."]
+        if layout_family is None and map_path is None:
+            return False, ["Must specify either layout_family or map_path."]
+
+        if self.engine is not None and not self.engine.is_paused:
+            self.engine.pause()
+
+        g_seed = self.geometry_seed if geometry_seed is None else int(geometry_seed)
+        try:
+            if layout_family is not None:
+                outcome = h_layout_factory.generate_layout(
+                    layout_family,
+                    overrides=layout_overrides,
+                    seed=g_seed,
+                    validate=True,
+                    raise_on_error=False,
+                )
+                if not outcome.is_valid or outcome.building is None:
+                    return False, list(outcome.errors)
+                new_canonical = outcome.building
+                new_pavan = self._to_pavan_building(new_canonical)
+                new_source = "procedural"
+                new_family: Optional[h_layout_factory.LayoutFamily] = outcome.family
+                new_outcome: Optional[h_layout_factory.ValidatedLayoutOutcome] = outcome
+                new_val_report = outcome.validation_report
+                new_map_path: Optional[Path] = None
+            else:
+                assert map_path is not None
+                mp = Path(map_path)
+                if not mp.is_file():
+                    return False, [f"Building map not found: {mp}"]
+                new_canonical = h_env_serial.load_building(mp)
+                new_val_report = h_layout_val.LayoutValidator().validate_layout(new_canonical)
+                if not new_val_report.is_valid:
+                    return False, list(new_val_report.errors)
+                new_pavan = PAVAN["load_building"](mp)
+                new_source = "json_map"
+                new_family = None
+                new_outcome = None
+                new_map_path = mp
+        except Exception as exc:
+            return False, [f"{type(exc).__name__}: {exc}"]
+
+        # Verify pedestrian cohort feasibility before committing swap
+        next_pop = population_count if (update_population or population_count is not None) else self.requested_population_count
+        next_sim_seed = int(simulation_seed) if simulation_seed is not None else self.base_seed
+
+        # Save previous state in case cohort placement fails
+        prev_state = (
+            self.layout_source,
+            self.layout_family,
+            self.layout_outcome,
+            self.layout_validation_report,
+            self.geometry_seed,
+            self.map_path,
+            self.canonical_building,
+            self.building,
+            self.requested_population_count,
+            self.base_seed,
+        )
+        try:
+            self.layout_source = new_source
+            self.layout_family = new_family
+            self.layout_outcome = new_outcome
+            self.layout_validation_report = new_val_report
+            self.geometry_seed = g_seed
+            self.map_path = new_map_path
+            self.canonical_building = new_canonical
+            self.building = new_pavan
+            self.requested_population_count = next_pop
+            self.base_seed = next_sim_seed
+
+            # Rebuild geometry-dependent subsystems (no stale references to old Building)
+            sim_screen_w = max(400, self.width - self.SIDE_PANEL_WIDTH)
+            self.viewport = PAVAN["Viewport"](
+                world_width=self.building.width,
+                world_height=self.building.height,
+                screen_width=sim_screen_w,
+                screen_height=self.height,
+                margin=45.0,
+                top_offset=55.0,
+                bottom_offset=45.0,
+            )
+            self.part2_env = self._build_part2_environment(self.building)
+            self.grid_spec = h_heatmap.GridSpecification(
+                min_x=0.0,
+                min_y=0.0,
+                max_x=self.building.width,
+                max_y=self.building.height,
+                cell_size_x=1.0,
+                cell_size_y=1.0,
+            )
+            self.heatmap_engine = h_heatmap.SpatialHeatmapEngine(self.grid_spec)
+            self.controller = h_controller.MIDAssistedDecisionAdapter(
+                building=self.building,
+                min_decision_interval=0.4,
+            )
+            self.driven_controller = h_controller.MIDDrivenMovementController(
+                building=self.building,
+            )
+            self.reset_simulation()
+        except Exception as exc:
+            (
+                self.layout_source,
+                self.layout_family,
+                self.layout_outcome,
+                self.layout_validation_report,
+                self.geometry_seed,
+                self.map_path,
+                self.canonical_building,
+                self.building,
+                self.requested_population_count,
+                self.base_seed,
+            ) = prev_state
+            return False, [f"Failed to initialize simulation on new layout: {exc}"]
+
+        if pygame.display.get_init() and pygame.display.get_surface() is not None:
+            pygame.display.set_caption(
+                f"GenEvac-Sentinel — {self.building.id} ({self.building.width:.0f}m x {self.building.height:.0f}m) [Module B Part 1 + Part 2]"
+            )
+        return True, []
 
     def _ensure_fonts(self) -> None:
         """Ensure pygame fonts are initialized before rendering."""
@@ -486,7 +744,7 @@ class IntegratedSimulationApp:
         """
         if population_count is None:
             default_cohort = PAVAN["create_default_pedestrian_cohort"]()
-            if self._is_default_cohort_valid_for_building(default_cohort, building):
+            if self.layout_source == "json_map" and self._is_default_cohort_valid_for_building(default_cohort, building):
                 return default_cohort
             target_count = len(default_cohort)
         else:
@@ -502,19 +760,34 @@ class IntegratedSimulationApp:
         PedStateCls = PAVAN["PedestrianState"]
         rng = random.Random(seed)
         radius = 0.3
-        margin = 0.6
+        margin = 0.45
         peds: List[Any] = []
-        max_attempts = max(2500, target_count * 300)
+        max_attempts = max(3000, target_count * 400)
+
+        # Respect explicit SpawnRegions on the canonical Building when present (e.g. Multi-Room)
+        canonical_spawn_regions = list(getattr(self.canonical_building, "spawn_regions", []) or [])
+        area_by_id = {a.id: a for a in building.walkable_areas}
+        valid_spawn_regions = [
+            sr for sr in canonical_spawn_regions if sr.walkable_area_id in area_by_id
+        ]
+        spawn_weights = [float(sr.weight) for sr in valid_spawn_regions]
 
         for _ in range(max_attempts):
             if len(peds) >= target_count:
                 break
-            area = rng.choice(building.walkable_areas)
-            b = area.bounds
-            if b.width <= 2.0 * margin or b.height <= 2.0 * margin:
+            if valid_spawn_regions:
+                sr = rng.choices(valid_spawn_regions, weights=spawn_weights, k=1)[0]
+                area = area_by_id[sr.walkable_area_id]
+                b = sr.bounds
+                eff_margin = min(margin, max(0.05, min(b.width, b.height) * 0.15))
+            else:
+                area = rng.choice(building.walkable_areas)
+                b = area.bounds
+                eff_margin = min(margin, max(0.35, min(b.width, b.height) * 0.2))
+            if b.width <= 2.0 * eff_margin or b.height <= 2.0 * eff_margin:
                 continue
-            x = rng.uniform(b.left + margin, b.right - margin)
-            y = rng.uniform(b.top + margin, b.bottom - margin)
+            x = rng.uniform(b.left + eff_margin, b.right - eff_margin)
+            y = rng.uniform(b.top + eff_margin, b.bottom - eff_margin)
             pt = PointCls(x, y)
 
             sorted_exits = sorted(
@@ -563,6 +836,8 @@ class IntegratedSimulationApp:
         is_trained = bool(getattr(self.mid_predictor, "is_trained", False))
         if not is_trained:
             init_mode = "untrained_injected" if self._predictor_injected else "untrained_default"
+        elif self._mid_checkpoint_path is not None:
+            init_mode = "loaded_checkpoint"
         elif self._predictor_injected:
             if "loso" in training_source.lower() or "checkpoint" in training_source.lower() or "eth" in training_source.lower():
                 init_mode = "loaded_checkpoint_injected"
@@ -574,7 +849,9 @@ class IntegratedSimulationApp:
             init_mode = "trained_default"
 
         return {
+            "model_class": type(self.mid_predictor).__name__,
             "initialization_mode": init_mode,
+            "checkpoint_path": self._mid_checkpoint_path,
             "caller_injected": self._predictor_injected,
             "is_trained": is_trained,
             "training_source": training_source,
@@ -608,14 +885,45 @@ class IntegratedSimulationApp:
             if (completed and self._clearance_time_s is not None and math.isfinite(self._clearance_time_s))
             else None
         )
+        rec_for_meta = (
+            self.controller.latest_recommendations_by_agent.get(self.selected_agent_id)
+            if self.selected_agent_id
+            else None
+        ) or self.latest_recommendation
+        ctrl_diag = (
+            rec_for_meta.stage_diagnostics_summary()
+            if (rec_for_meta is not None and hasattr(rec_for_meta, "stage_diagnostics_summary"))
+            else None
+        )
+        val_result_dict: Optional[Dict[str, Any]] = (
+            self.layout_validation_report.to_dict() if self.layout_validation_report is not None else None
+        )
+        layout_cfg_dict = (
+            dict(self.layout_outcome.config_dict)
+            if (self.layout_outcome is not None and self.layout_outcome.config_dict is not None)
+            else None
+        )
+        is_pavan_default = (
+            h_layout_factory.is_pavan_default_config(self.layout_outcome.family, self.layout_outcome.config)
+            if (self.layout_outcome is not None and self.layout_outcome.config is not None)
+            else None
+        )
         return {
             "layout_id": str(self.building.id),
-            "map_path": str(self.map_path).replace("\\", "/"),
+            "building_id": str(self.building.id),
+            "layout_source": self.layout_source,
+            "layout_family": self.layout_family.value if self.layout_family is not None else None,
+            "layout_config": layout_cfg_dict,
+            "is_pavan_default_config": is_pavan_default,
+            "geometry_seed": self.geometry_seed if self.layout_source == "procedural" else None,
+            "map_path": str(self.map_path).replace("\\", "/") if self.map_path is not None else None,
+            "validation_result": val_result_dict,
             "building_dimensions_m": {
                 "width": float(self.building.width),
                 "height": float(self.building.height),
             },
             "seed": self.base_seed,
+            "simulation_seed": self.base_seed,
             "requested_population": self.requested_population_count,
             "actual_initial_population": self._initial_population_count,
             "active_population": active_cnt,
@@ -632,6 +940,7 @@ class IntegratedSimulationApp:
             "cv_status": self.cv_status.value,
             "latest_prediction_error": self.latest_prediction_error,
             "mid_provenance": self.get_mid_provenance_summary(),
+            "controller_diagnostics": ctrl_diag,
             "heatmap_enabled": bool(self.show_heatmap),
         }
 
@@ -672,7 +981,7 @@ class IntegratedSimulationApp:
         self._latest_driven_mid.clear()
 
         # Parallel isolated ORIGINAL baseline engine for live movement delta comparison
-        self._baseline_ref_building = PAVAN["load_building"](self.map_path)
+        self._baseline_ref_building = self._to_pavan_building(self.canonical_building)
         for ex in self._baseline_ref_building.exits:
             ex.open()
         ref_cohort = self._create_cohort_for_building(
@@ -1428,6 +1737,50 @@ class IntegratedSimulationApp:
         # Draw compact physical density legend in lower-left of the building area
         self._render_heatmap_legend(surface, max_density)
 
+    def _draw_exits_with_labels(self, surface: pygame.Surface, building: Any, viewport: Any) -> None:
+        """Render all building exits with in-bounds clamped ID badges and target-exit highlight."""
+        self._ensure_fonts()
+        sim_w = max(400, self.width - self.SIDE_PANEL_WIDTH)
+        selected_exit_id: Optional[str] = None
+        if self.engine is not None and self.selected_agent_id:
+            sel_ped = self.engine.registry.get(self.selected_agent_id)
+            if sel_ped is not None:
+                selected_exit_id = getattr(sel_ped, "target_exit_id", None)
+
+        for ex in building.exits:
+            p1 = viewport.world_to_screen_point(ex.segment.start)
+            p2 = viewport.world_to_screen_point(ex.segment.end)
+            is_open = bool(getattr(ex, "is_open", True))
+            band_col = (16, 185, 129) if is_open else (239, 68, 68)
+            pygame.draw.line(surface, band_col, p1, p2, width=8)
+
+            mid_x = (p1[0] + p2[0]) / 2.0
+            mid_y = (p1[1] + p2[1]) / 2.0
+            label_str = f"EXIT: {ex.id}" if is_open else f"CLOSED: {ex.id}"
+            badge_text = self.font_small.render(label_str, True, (255, 255, 255))
+            bw = badge_text.get_width() + 10
+            bh = badge_text.get_height() + 4
+            badge_bg = pygame.Rect(0, 0, bw, bh)
+
+            if ex.boundary == "left":
+                cx = max(bw // 2 + 4, int(mid_x + bw // 2 + 6))
+                cy = int(mid_y)
+            elif ex.boundary == "right":
+                cx = min(sim_w - bw // 2 - 4, int(mid_x - bw // 2 - 6))
+                cy = int(mid_y)
+            elif ex.boundary == "bottom":
+                cx = int(mid_x)
+                cy = min(self.height - 44 - bh // 2, int(mid_y + bh // 2 + 6))
+            else:
+                cx = int(mid_x)
+                cy = max(bh // 2 + 4, int(mid_y - bh // 2 - 6))
+            badge_bg.center = (cx, cy)
+
+            pygame.draw.rect(surface, band_col, badge_bg, border_radius=4)
+            if selected_exit_id and ex.id == selected_exit_id:
+                pygame.draw.rect(surface, (250, 204, 21), badge_bg.inflate(4, 4), width=2, border_radius=5)
+            surface.blit(badge_text, (badge_bg.x + 5, badge_bg.y + 2))
+
     HEATMAP_CANDIDATE_CLEAR_RADIUS_M = 3.0
 
     def _heatmap_candidate_clear_mask(self) -> Optional[np.ndarray]:
@@ -1899,6 +2252,7 @@ class IntegratedSimulationApp:
             or self.operating_mode == OperatingMode.MID_PREDICTION_ONLY
         )
 
+        cand_overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
         for idx, sample in enumerate(mid_result.samples):
             cid = f"C{idx}"
             candidate_ids.append(cid)
@@ -1925,37 +2279,43 @@ class IntegratedSimulationApp:
             rendered_any = True
 
             if cand_eval is not None and not cand_eval.is_valid:
-                rej_color = (239, 68, 68)
-                self._draw_dashed_polyline(
-                    surface,
-                    pts,
-                    color=rej_color,
-                    width=2,
-                    dash_len=6.0,
-                    gap_len=5.0,
-                    casing_color=(15, 23, 42),
-                    casing_width=3,
-                )
+                rej_rgba = (239, 68, 68, 115)
+                pygame.draw.lines(cand_overlay, rej_rgba, False, pts, width=1)
                 end_x, end_y = pts[-1]
-                pygame.draw.line(surface, (15, 23, 42), (end_x - 3, end_y - 3), (end_x + 3, end_y + 3), width=3)
-                pygame.draw.line(surface, (15, 23, 42), (end_x - 3, end_y + 3), (end_x + 3, end_y - 3), width=3)
-                pygame.draw.line(surface, rej_color, (end_x - 3, end_y - 3), (end_x + 3, end_y + 3), width=1)
-                pygame.draw.line(surface, rej_color, (end_x - 3, end_y + 3), (end_x + 3, end_y - 3), width=1)
+                pygame.draw.line(cand_overlay, (239, 68, 68, 170), (end_x - 3, end_y - 3), (end_x + 3, end_y + 3), width=1)
+                pygame.draw.line(cand_overlay, (239, 68, 68, 170), (end_x - 3, end_y + 3), (end_x + 3, end_y - 3), width=1)
             else:
-                color = self.mid_colors[idx % len(self.mid_colors)]
-                self._draw_dashed_polyline(
-                    surface,
-                    pts,
-                    color=color,
-                    width=2,
-                    dash_len=7.0,
-                    gap_len=4.0,
-                    casing_color=(15, 23, 42),
-                    casing_width=3,
-                )
-                end_pt = pts[-1]
-                pygame.draw.circle(surface, (15, 23, 42), end_pt, 3)
-                pygame.draw.circle(surface, color, end_pt, 2)
+                r, g, b = self.mid_colors[idx % len(self.mid_colors)]
+                pygame.draw.lines(cand_overlay, (r, g, b, 95), False, pts, width=1)
+                pygame.draw.circle(cand_overlay, (r, g, b, 130), pts[-1], 2)
+
+        if rendered_any:
+            surface.blit(cand_overlay, (0, 0))
+
+        # Draw distinct raw MID mean trajectory so it is separable from stochastic candidates & adopted route
+        mean_pred = getattr(mid_result, "mean_prediction", None)
+        if self.show_mid_predictions and mean_pred is not None and getattr(mean_pred, "predictions", None):
+            mean_pts: List[Tuple[int, int]] = [anchor_pt] if anchor_pt is not None else []
+            for p in mean_pred.predictions:
+                sp = self._safe_screen_point((p.x, p.y))
+                if sp is not None:
+                    mean_pts.append(sp)
+            if len(mean_pts) >= 2:
+                pygame.draw.lines(surface, (15, 23, 42), False, mean_pts, width=4)
+                pygame.draw.lines(surface, (103, 232, 249), False, mean_pts, width=2)
+                pygame.draw.circle(surface, (103, 232, 249), mean_pts[-1], 3)
+
+        # Show on-map FALLBACK ACTIVE indicator when controller rejected all candidates
+        if (
+            self.operating_mode == OperatingMode.MID_ASSISTED_EVACUATION
+            and rec_for_target is not None
+            and rec_for_target.fallback_to_original
+            and anchor_pt is not None
+        ):
+            fb_txt = self.font_small.render("FALLBACK ACTIVE", True, (254, 243, 199))
+            fb_rect = pygame.Rect(anchor_pt[0] + 10, max(28, anchor_pt[1] - 24), fb_txt.get_width() + 8, fb_txt.get_height() + 4)
+            pygame.draw.rect(surface, (180, 83, 9), fb_rect, border_radius=4)
+            surface.blit(fb_txt, (fb_rect.x + 4, fb_rect.y + 2))
 
         self.latest_layer_states["mid_candidates"] = {
             "rendered": rendered_any or (self.show_mid_predictions and len(mid_result.samples) > 0),
@@ -2596,34 +2956,52 @@ class IntegratedSimulationApp:
         content_w = panel_w - 32
         max_panel_y = ctrl_y - 6
 
-        def _fit_val(text: str, max_px: int) -> pygame.Surface:
-            s = self.font_small.render(text, True, (241, 245, 249))
-            if s.get_width() <= max_px:
-                return s
-            for i in range(len(text) - 1, 0, -1):
-                cand = text[:i] + "..."
-                s = self.font_small.render(cand, True, (241, 245, 249))
-                if s.get_width() <= max_px:
-                    return s
-            return s
+        def _wrap_text(text: str, max_px: int) -> List[str]:
+            if not text:
+                return [""]
+            if self.font_small.size(text)[0] <= max_px:
+                return [text]
+            lines: List[str] = []
+            current = ""
+            for token in text.split(" "):
+                cand = f"{current} {token}".strip() if current else token
+                if self.font_small.size(cand)[0] <= max_px:
+                    current = cand
+                else:
+                    if current:
+                        lines.append(current)
+                    # Break an overlong single token cleanly without silent truncation
+                    if self.font_small.size(token)[0] <= max_px:
+                        current = token
+                    else:
+                        chunk = ""
+                        for ch in token:
+                            if self.font_small.size(chunk + ch)[0] <= max_px:
+                                chunk += ch
+                            else:
+                                if chunk:
+                                    lines.append(chunk)
+                                chunk = ch
+                        current = chunk
+            if current:
+                lines.append(current)
+            return lines or [text]
 
         def _render_row(label: str, val: str, val_col: Tuple[int, int, int]) -> None:
             nonlocal cur_y
-            if cur_y + 15 >= max_panel_y:
+            if cur_y + 14 >= max_panel_y:
                 return
             lbl_s = self.font_small.render(label, True, (148, 163, 184))
             surface.blit(lbl_s, (margin_x, cur_y))
-            val_x = margin_x + 112
-            val_max_w = content_w - 114
-            val_s = self.font_small.render(val, True, val_col)
-            if val_s.get_width() > val_max_w:
-                for i in range(len(val) - 1, 0, -1):
-                    cand = val[:i] + "..."
-                    val_s = self.font_small.render(cand, True, val_col)
-                    if val_s.get_width() <= val_max_w:
-                        break
-            surface.blit(val_s, (val_x, cur_y))
-            cur_y += 15
+            val_x = margin_x + 104
+            val_max_w = content_w - 106
+            wrapped = _wrap_text(val, val_max_w)
+            for line in wrapped:
+                if cur_y + 14 >= max_panel_y:
+                    break
+                val_s = self.font_small.render(line, True, val_col)
+                surface.blit(val_s, (val_x, cur_y))
+                cur_y += 14
 
         def _render_section_hdr(title: str, col: Tuple[int, int, int]) -> None:
             nonlocal cur_y
@@ -2654,6 +3032,21 @@ class IntegratedSimulationApp:
             surface.blit(s_surf, (margin_x + 10, cur_y + 23))
             cur_y += 50
         else:
+            _active_rec_banner = (
+                self.controller.latest_recommendations_by_agent.get(self.selected_agent_id)
+                if self.selected_agent_id
+                else None
+            ) or self.latest_recommendation
+            _assisted_sub = (
+                "FALLBACK ACTIVE (Baseline Controlling)"
+                if (_active_rec_banner is not None and _active_rec_banner.fallback_to_original)
+                else "Dynamic Waypoint Guidance Active"
+            )
+            _assisted_border = (
+                (251, 146, 60)
+                if (_active_rec_banner is not None and _active_rec_banner.fallback_to_original)
+                else (52, 211, 153)
+            )
             mode_meta = {
                 OperatingMode.ORIGINAL_SIMULATION: (
                     "ORIGINAL SIMULATION",
@@ -2669,8 +3062,8 @@ class IntegratedSimulationApp:
                 ),
                 OperatingMode.MID_ASSISTED_EVACUATION: (
                     "MID-ASSISTED EVACUATION",
-                    "Dynamic Waypoint Guidance Active",
-                    (52, 211, 153),
+                    _assisted_sub,
+                    _assisted_border,
                     (6, 78, 59),
                 ),
                 OperatingMode.MID_DRIVEN: (
@@ -2732,22 +3125,25 @@ class IntegratedSimulationApp:
         # --- SECTION 3: PREDICTION PIPELINE STATUS & PROVENANCE (LAYER 3 & 4) ---
         _render_section_hdr("PREDICTIONS & PROVENANCE", (192, 132, 252))
 
-        mid_prov = self.mid_predictor.training_provenance
+        mid_prov_summary = self.get_mid_provenance_summary()
         if self._mid_training_error:
-            mid_prov_txt = f"TRAIN ERR: {self._mid_training_error[:20]}"
+            mid_prov_txt = f"TRAIN ERR: {self._mid_training_error}"
             mid_prov_col = (239, 68, 68)
+        elif mid_prov_summary["initialization_mode"] == "loaded_checkpoint" and self._mid_checkpoint_path:
+            mid_prov_txt = f"CHECKPOINT ({Path(self._mid_checkpoint_path).name})"
+            mid_prov_col = (56, 189, 248)
         elif self.mid_predictor.is_trained:
-            _epochs = int(mid_prov.get("training_epochs_completed", 10))
-            _samples = int(mid_prov.get("training_sample_count", 54))
-            _soc_tag = "|Social" if mid_prov.get("has_social_interactions", True) else ""
-            _src = str(mid_prov.get("training_source", ""))
-            if _src == h_social_train.TRAINING_SOURCE_NAME and not self._predictor_injected:
-                _prefix = "SYNTH-PRETRAIN"
+            _epochs = int(mid_prov_summary.get("training_epochs_completed", 10))
+            _samples = int(mid_prov_summary.get("training_sample_count", 54))
+            _init_m = mid_prov_summary["initialization_mode"]
+            if _init_m == "synthetic_social_rollout_pretraining":
+                mid_prov_txt = f"SYNTH-PRETRAIN ({_epochs}ep, {_samples}smp, social rollouts)"
+            elif _init_m == "loaded_checkpoint_injected":
+                mid_prov_txt = f"CHECKPOINT-INJ ({mid_prov_summary['training_source']})"
             elif self._predictor_injected:
-                _prefix = "INJECTED"
+                mid_prov_txt = f"INJECTED ({_epochs}ep, {_samples}smp)"
             else:
-                _prefix = "TRAINED"
-            mid_prov_txt = f"{_prefix} ({_epochs}ep, {_samples}smp{_soc_tag})"
+                mid_prov_txt = f"TRAINED ({_epochs}ep, {_samples}smp)"
             mid_prov_col = (74, 222, 128)
         else:
             mid_prov_txt = "UNTRAINED (Random Init)"
@@ -2770,8 +3166,8 @@ class IntegratedSimulationApp:
         _render_row("MID / CV State:", f"{self.mid_status.value} | {self.cv_status.value}", status_colors.get(self.mid_status, (241, 245, 249)))
         _render_row("Provenance:", mid_prov_txt, mid_prov_col)
         _render_row("Social Context:", f"{soc_rel} ({soc_cnt} nearby)" if soc_cnt > 0 else "CLEAR (No nearby peds)", (56, 189, 248) if soc_rel == "NONE" else (251, 146, 60))
-        _render_row("MID Candidates:", f"K={self.k_samples} gen (H={self.prediction_horizon * 0.1:.1f}s horizon)", (241, 245, 249))
-        _render_row("Feasibility:", f"{self.last_mid_walkability * 100:.0f}% walk | {self.last_mid_collision_free * 100:.0f}% seg free", (74, 222, 128))
+        _render_row("MID Candidates:", f"K={c_gen or self.k_samples} gen (H={self.prediction_horizon * 0.1:.1f}s)", (241, 245, 249))
+        _render_row("Pred Pre-Chk:", f"{self.last_mid_walkability * 100:.0f}% walk | {self.last_mid_collision_free * 100:.0f}% seg (env-map)", (148, 163, 184))
 
         # --- SECTION 4: MID DECISION, SAFETY & ADOPTION TRACE (LAYER 5 & 6) ---
         _render_section_hdr("DECISION, SAFETY & ADOPTION", (52, 211, 153))
@@ -2816,27 +3212,50 @@ class IntegratedSimulationApp:
                 if target_id
                 else None
             ) or self.latest_recommendation
-            if rec and rec.is_accepted and rec.selected_sample_idx >= 0:
+            l6_hud_status = adopted_rec.adoption_status if adopted_rec is not None else adopted_state.get("status", "NOT_ADOPTED")
+            l6_wps = adopted_state.get("waypoints", ())
+            if rec and rec.is_accepted and not rec.fallback_to_original and rec.selected_sample_idx >= 0:
+                ctrl_str = "MID-ASSISTED (Candidate Adopted)"
+                ctrl_col = (52, 211, 153)
                 sel_cand_str = f"C{rec.selected_sample_idx} (Sample #{rec.selected_sample_idx})"
                 sel_col = (250, 204, 21)
                 decision_rsn = str(rec.selection_reason)
+                adopted_str = (
+                    f"{l6_hud_status} ({len(l6_wps)} wp -> {getattr(target_ped, 'target_exit_id', '') or '?'})"
+                    if l6_wps
+                    else f"MID_ADOPTED -> {rec.target_exit_id or '?'}"
+                )
+                adopted_col = (74, 222, 128)
             elif rec:
-                sel_cand_str = "None (Safety/Fallback)"
+                ctrl_str = "FALLBACK ACTIVE (Baseline)"
+                ctrl_col = (251, 146, 60)
+                sel_cand_str = "None (Fallback Active)"
                 sel_col = (251, 146, 60)
                 decision_rsn = str(rec.rejection_reason or rec.selection_reason)
+                adopted_str = "NONE (Baseline active)"
+                adopted_col = (251, 191, 36)
             else:
+                ctrl_str = "MID-ASSISTED (Awaiting Eval)"
+                ctrl_col = (148, 163, 184)
                 sel_cand_str = "None (Awaiting Evaluation)"
                 sel_col = (148, 163, 184)
                 decision_rsn = "Awaiting observation interval"
+                adopted_str = "NONE (Baseline active)"
+                adopted_col = (148, 163, 184)
 
-            l6_hud_status = adopted_rec.adoption_status if adopted_rec is not None else adopted_state.get("status", "NOT_ADOPTED")
-            l6_wps = adopted_state.get("waypoints", ())
-
-            _render_row("Controller:", "MID-ASSISTED (Waypoint Steering)", (52, 211, 153))
+            _render_row("Controller:", ctrl_str, ctrl_col)
             _render_row("Selected MID:", sel_cand_str, sel_col)
-            _render_row("Decision:", decision_rsn, (203, 213, 225))
+            _render_row("Fallback Rsn:" if (rec and rec.fallback_to_original) else "Decision:", decision_rsn, (251, 146, 60) if (rec and rec.fallback_to_original) else (203, 213, 225))
+            if rec is not None and rec.candidates:
+                sd = rec.stage_diagnostics_summary()
+                tot_c = sd["total_candidates"]
+                _render_row(
+                    "Ctrl Stages:",
+                    f"Wk {sd['walkability_passed']}/{tot_c} | Seg {sd['segment_collision_passed']}/{tot_c} | Ped {sd['pedestrian_clearance_passed']}/{tot_c} | Exit {sd['exit_reachability_passed']}/{tot_c} | Safe {sd['safety_layer_passed']}/{tot_c} | Acc {sd['controller_accepted']}/{tot_c}",
+                    (203, 213, 225),
+                )
             _render_row("vs Original:", f"sel {sel_delta_m:.2f}m | avg {cohort_mean_delta:.2f}m", (244, 114, 182))
-            _render_row("Adopted Route:", f"{l6_hud_status} ({len(l6_wps)} wp -> {getattr(target_ped, 'target_exit_id', '') or '?'})" if l6_wps else "NONE (Baseline active)", (74, 222, 128) if l6_wps else (251, 191, 36))
+            _render_row("Adopted Route:", adopted_str, adopted_col)
 
         else:
             base_wp_cnt = len(getattr(target_ped, "waypoints", []) or []) if target_ped else 0
@@ -2929,11 +3348,24 @@ class IntegratedSimulationApp:
         pygame.draw.line(surface, (51, 65, 85), (0, ctrl_y), (self.width, ctrl_y), width=1)
 
         ctrl_text = (
-            "[M] Cycle Mode  [L] Developer Overlay  [H] Heatmap  [G] Ghost Baseline  "
-            "[SPACE] Pause/Resume  [R] Reset  [CLICK] Select Pedestrian"
+            "[M] Mode  [TAB] Change Layout  [L] Dev Overlay  [H] Heatmap  [G] Ghost  "
+            "[SPACE] Pause  [R] Reset  [CLICK] Select Ped"
         )
         ctrl_surf = self.font_legend.render(ctrl_text, True, (203, 213, 225))
         surface.blit(ctrl_surf, (16, ctrl_y + 10))
+
+        # Clickable "Change Layout [TAB]" button on bottom-right of controls bar
+        btn_w = 158
+        btn_h = max(22, ctrl_h - 8)
+        btn_rect = pygame.Rect(self.width - btn_w - 14, ctrl_y + 4, btn_w, btn_h)
+        self._change_layout_btn_rect = btn_rect
+        pygame.draw.rect(surface, (30, 64, 175), btn_rect, border_radius=5)
+        pygame.draw.rect(surface, (96, 165, 250), btn_rect, width=1, border_radius=5)
+        btn_txt = self.font_small.render("Change Layout [TAB]", True, (248, 250, 252))
+        surface.blit(
+            btn_txt,
+            (btn_rect.x + (btn_rect.width - btn_txt.get_width()) // 2, btn_rect.y + (btn_rect.height - btn_txt.get_height()) // 2),
+        )
 
     # =========================================================================
     # Event Pump & User Input Handling
@@ -2941,6 +3373,48 @@ class IntegratedSimulationApp:
 
     def handle_event(self, event: pygame.event.Event) -> bool:
         """Handle mouse clicks, keyboard shortcuts, and window resize."""
+        if self._layout_selector_active and self._layout_selector is not None:
+            if event.type == pygame.VIDEORESIZE:
+                self.width = max(800, event.w)
+                self.height = max(500, event.h)
+                self.screen = pygame.display.set_mode((self.width, self.height), pygame.RESIZABLE)
+                sim_screen_w = max(400, self.width - self.SIDE_PANEL_WIDTH)
+                self.viewport.update_screen_size(sim_screen_w, self.height)
+                return True
+            keep_open = self._layout_selector.handle_event(event)
+            if not keep_open:
+                return False
+            if self._layout_selector.cancelled:
+                self._layout_selector_active = False
+                self._layout_selector = None
+                return True
+            req = self._layout_selector.pending_request
+            if req is not None:
+                self._layout_selector.pending_request = None
+                if req.source == "procedural" and req.layout_family is not None:
+                    ok, errs = self.switch_layout(
+                        layout_family=req.layout_family,
+                        layout_overrides=req.layout_overrides,
+                        geometry_seed=req.geometry_seed,
+                        population_count=req.population_count,
+                        simulation_seed=req.simulation_seed,
+                        update_population=True,
+                    )
+                else:
+                    ok, errs = self.switch_layout(
+                        map_path=req.map_path,
+                        population_count=req.population_count,
+                        simulation_seed=req.simulation_seed,
+                        update_population=True,
+                    )
+                if ok:
+                    self._layout_selector_active = False
+                    self._layout_selector = None
+                else:
+                    self._layout_selector.preview_errors = list(errs)
+                    self._layout_selector.preview_is_valid = False
+            return True
+
         if event.type == pygame.QUIT:
             return False
 
@@ -2953,6 +3427,9 @@ class IntegratedSimulationApp:
 
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             mx, my = event.pos
+            if self._change_layout_btn_rect is not None and self._change_layout_btn_rect.collidepoint(mx, my):
+                self._open_layout_selector(allow_cancel=True)
+                return True
             if mx >= (self.width - self.SIDE_PANEL_WIDTH):
                 return True
 
@@ -2973,6 +3450,9 @@ class IntegratedSimulationApp:
         elif event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_ESCAPE, pygame.K_q):
                 return False
+
+            elif event.key == pygame.K_TAB:
+                self._open_layout_selector(allow_cancel=True)
 
             elif event.key == pygame.K_SPACE:
                 if self.engine.is_paused:
@@ -3137,6 +3617,14 @@ class IntegratedSimulationApp:
             if not running:
                 break
 
+            if self._layout_selector_active and self._layout_selector is not None:
+                self._layout_selector.render(self.screen)
+                pygame.display.flip()
+                frames += 1
+                if max_frames is not None and frames >= max_frames:
+                    break
+                continue
+
             # 1. Advance simulation physics (Module B Part 1)
             self.update_physics(dt_wall)
 
@@ -3168,27 +3656,65 @@ class IntegratedSimulationApp:
 # 5. Launch Entrypoint
 # =============================================================================
 
-def main() -> None:
+def build_cli_parser() -> argparse.ArgumentParser:
+    """Build the command-line argument parser for the integrated simulation application."""
     parser = argparse.ArgumentParser(
         description="GenEvac-Sentinel: Integrated 2D Simulation (Module B Part 1 + Part 2)"
     )
     parser.add_argument(
+        "--layout",
+        type=str,
+        choices=[f.value for f in h_layout_factory.LayoutFamily],
+        default=None,
+        help="Procedural layout family to generate: open_hall, bottleneck, corridor_network, or multi_room.",
+    )
+    parser.add_argument(
+        "--layout-config",
+        type=str,
+        default=None,
+        help="Optional JSON file containing family-specific parameters for --layout.",
+    )
+    parser.add_argument(
+        "--layout-param",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Repeatable family-specific parameter override for --layout (e.g. --layout-param num_rooms=6).",
+    )
+    parser.add_argument(
+        "--geometry-seed",
+        type=int,
+        default=None,
+        help="Deterministic random seed for procedural layout geometry (defaults to --seed if omitted).",
+    )
+    parser.add_argument(
+        "--launcher",
+        action="store_true",
+        help="Open the graphical Layout Selector & Preview startup screen before starting the simulation.",
+    )
+    parser.add_argument(
         "--map",
         type=str,
-        default=str(PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"),
-        help="Path to building JSON layout file",
+        default=None,
+        help="Path to an existing building JSON layout file. Mutually exclusive with --layout.",
     )
     parser.add_argument(
         "--population",
         type=int,
         default=None,
-        help="Optional pedestrian population count (>= 1). Defaults to Part 1 cohort on building_main.",
+        help="Optional pedestrian population count (>= 1). Independent of layout geometry.",
     )
     parser.add_argument(
         "--seed",
         type=int,
         default=42,
-        help="Deterministic random seed for spawning and stochastic prediction (default: 42)",
+        help="Deterministic simulation seed for pedestrian spawning and stochastic prediction (default: 42).",
+    )
+    parser.add_argument(
+        "--mid-checkpoint",
+        type=str,
+        default=None,
+        help="Optional path to a compatible EvacuationMIDPredictor checkpoint (e.g. data/processed/real_world/checkpoints/eth_eth_loso_mid.pt). Defaults to synthetic social-rollout pretraining.",
     )
     parser.add_argument("--width", type=int, default=1440, help="Window width (default: 1440)")
     parser.add_argument("--height", type=int, default=860, help="Window height (default: 860)")
@@ -3205,16 +3731,54 @@ def main() -> None:
         action="store_true",
         help="Launch directly into 5-stage Presentation Mode",
     )
-    args = parser.parse_args()
+    return parser
 
-    app = IntegratedSimulationApp(
-        map_path=args.map,
-        width=args.width,
-        height=args.height,
-        fps=args.fps,
-        population_count=args.population,
-        seed=args.seed,
-    )
+
+def resolve_cli_app_kwargs(args: argparse.Namespace) -> Dict[str, Any]:
+    """Validate CLI arguments and build kwargs for :class:`IntegratedSimulationApp`."""
+    if args.layout is not None and args.map is not None:
+        raise ValueError(
+            "Conflicting CLI arguments: --layout and --map cannot be supplied together. "
+            "Specify either --layout <family> for procedural generation or --map <path> for an existing JSON map."
+        )
+    if args.layout is None and (args.layout_config is not None or args.layout_param):
+        raise ValueError(
+            "--layout-config and --layout-param require --layout <family>."
+        )
+
+    layout_overrides: Optional[Dict[str, Any]] = None
+    if args.layout is not None:
+        merged: Dict[str, Any] = {}
+        if args.layout_config is not None:
+            merged.update(h_layout_factory.load_layout_config_file(args.layout_config))
+        if args.layout_param:
+            merged.update(h_layout_factory.parse_cli_layout_params(args.layout_param))
+        layout_overrides = merged
+
+    return {
+        "map_path": args.map,
+        "layout_family": args.layout,
+        "layout_overrides": layout_overrides,
+        "geometry_seed": args.geometry_seed,
+        "start_in_launcher": bool(args.launcher),
+        "width": args.width,
+        "height": args.height,
+        "fps": args.fps,
+        "population_count": args.population,
+        "seed": args.seed,
+        "mid_checkpoint_path": args.mid_checkpoint,
+    }
+
+
+def main(argv: Optional[Sequence[str]] = None) -> None:
+    parser = build_cli_parser()
+    args = parser.parse_args(argv)
+    try:
+        app_kwargs = resolve_cli_app_kwargs(args)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    app = IntegratedSimulationApp(**app_kwargs)
     if args.mode == "prediction":
         app.operating_mode = OperatingMode.MID_PREDICTION_ONLY
     elif args.mode == "assisted":

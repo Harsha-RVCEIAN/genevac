@@ -43,3 +43,23 @@ logs/
 pavan-part1-reference/
 pavan-part1-references/
 
+# OS & Tool Caches
+.DS_Store
+Thumbs.db
+.mypy_cache/
+.ruff_cache/
+
+# Model Checkpoints & Media Recordings (keep out of Git history)
+*.pt
+*.pth
+*.ckpt
+*.mp4
+*.avi
+*.mov
+
+# Generated Binary Figures, Previews & Compiled PDFs (reproducible locally)
+results/procedural_layout_previews/
+results/model_benchmark/figures/
+docs/reports/*.pdf
+
+
