@@ -567,12 +567,29 @@ class EvacuationConditioning:
             )
 
         if all_positions:
-            bounds = (
-                max(0.0, o_last.x - crowd_radius),
-                max(0.0, o_last.y - crowd_radius),
-                o_last.x + crowd_radius,
-                o_last.y + crowd_radius,
-            )
+            if not math.isfinite(crowd_radius) or crowd_radius <= 0.0:
+                raise ValueError(f"crowd_radius must be positive finite, got {crowd_radius!r}")
+            raw_min_x = float(o_last.x) - crowd_radius
+            raw_min_y = float(o_last.y) - crowd_radius
+            raw_max_x = float(o_last.x) + crowd_radius
+            raw_max_y = float(o_last.y) + crowd_radius
+            if (
+                environment is not None
+                and math.isfinite(float(environment.width))
+                and math.isfinite(float(environment.height))
+                and float(environment.width) > 0.0
+                and float(environment.height) > 0.0
+            ):
+                clamped_min_x = max(0.0, raw_min_x)
+                clamped_min_y = max(0.0, raw_min_y)
+                clamped_max_x = min(float(environment.width), raw_max_x)
+                clamped_max_y = min(float(environment.height), raw_max_y)
+                if clamped_max_x > clamped_min_x and clamped_max_y > clamped_min_y:
+                    bounds = (clamped_min_x, clamped_min_y, clamped_max_x, clamped_max_y)
+                else:
+                    bounds = (raw_min_x, raw_min_y, raw_max_x, raw_max_y)
+            else:
+                bounds = (raw_min_x, raw_min_y, raw_max_x, raw_max_y)
             density = calculate_area_density(all_positions, bounds)
             min_neighbor_dist = min(rec["dist"] for rec in neighbor_records)
         else:

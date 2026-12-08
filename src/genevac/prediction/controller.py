@@ -70,6 +70,11 @@ class CandidateEvaluation:
     local_congestion_count: int
     min_obstacle_clearance_m: float
     route_distance_m: float
+    walkability_ok: Optional[bool] = None
+    segment_collision_ok: Optional[bool] = None
+    pedestrian_clearance_ok: Optional[bool] = None
+    exit_reachability_ok: Optional[bool] = None
+    safety_layer_ok: Optional[bool] = None
 
     @property
     def candidate_id(self) -> str:
@@ -126,6 +131,23 @@ class MIDDecisionRecommendation:
             c.candidate_id: (c.rejection_reason or "rejected")
             for c in self.candidates
             if not c.is_valid
+        }
+
+    def stage_diagnostics_summary(self) -> Dict[str, Any]:
+        """Return separate per-stage validation counts across all evaluated candidates."""
+        total = len(self.candidates)
+        return {
+            "total_candidates": total,
+            "walkability_passed": sum(1 for c in self.candidates if c.walkability_ok is True),
+            "segment_collision_passed": sum(1 for c in self.candidates if c.segment_collision_ok is True),
+            "pedestrian_clearance_passed": sum(1 for c in self.candidates if c.pedestrian_clearance_ok is True),
+            "exit_reachability_passed": sum(1 for c in self.candidates if c.exit_reachability_ok is True),
+            "safety_layer_passed": sum(1 for c in self.candidates if c.safety_layer_ok is True),
+            "controller_accepted": self.valid_candidates_count,
+            "controller_rejected": self.invalid_candidates_count,
+            "fallback_active": self.fallback_to_original,
+            "fallback_reason": (self.rejection_reason or self.selection_reason) if self.fallback_to_original else None,
+            "rejection_reasons_by_candidate": self.rejection_summary(),
         }
 
 
@@ -521,24 +543,32 @@ class MIDAssistedDecisionAdapter:
             # continuous segment from the current position through the sample must
             # remain walkable and collision-free. A locally safe waypoint cannot
             # rescue a trajectory that later passes through a wall/obstacle.
-            full_clean = True
+            walkability_ok = True
+            segment_collision_ok = True
             prev_pt = curr_pos
             for pred_pt in preds:
                 pt_obj = point_cls(pred_pt.x, pred_pt.y)
                 if not is_walkable_fn(pt_obj, ped_radius, self.building, target_exit_obj):
-                    full_clean = False
-                    break
+                    walkability_ok = False
                 if check_collision_fn(prev_pt, pt_obj, ped_radius, self.building, target_exit_obj):
-                    full_clean = False
+                    segment_collision_ok = False
+                if not walkability_ok or not segment_collision_ok:
                     break
                 prev_pt = pt_obj
 
+            full_clean = walkability_ok and segment_collision_ok
             if not full_clean:
+                if not walkability_ok and not segment_collision_ok:
+                    horizon_reason = "full_horizon_unwalkable_and_wall_collision"
+                elif not walkability_ok:
+                    horizon_reason = "full_horizon_unwalkable"
+                else:
+                    horizon_reason = "full_horizon_wall_or_obstacle_collision"
                 candidate_evals.append(
                     CandidateEvaluation(
                         sample_idx=s_idx,
                         is_valid=False,
-                        rejection_reason="full_horizon_collision_or_unwalkable",
+                        rejection_reason=horizon_reason,
                         guide_waypoint=None,
                         guide_step_idx=-1,
                         target_exit_id=target_exit_id,
@@ -546,6 +576,11 @@ class MIDAssistedDecisionAdapter:
                         local_congestion_count=0,
                         min_obstacle_clearance_m=0.0,
                         route_distance_m=float("inf"),
+                        walkability_ok=walkability_ok,
+                        segment_collision_ok=segment_collision_ok,
+                        pedestrian_clearance_ok=None,
+                        exit_reachability_ok=bool(base_wps),
+                        safety_layer_ok=False,
                     )
                 )
                 continue
@@ -652,6 +687,11 @@ class MIDAssistedDecisionAdapter:
                             selected_h_idx = min(3, len(preds) - 1)
 
             if selected_gw is None:
+                ped_clear_ok = False if fail_reason == "pedestrian_overlap" else True
+                exit_reach_ok = False if fail_reason == "continuation_collision" else bool(base_wps)
+                safety_ok = walkability_ok and segment_collision_ok and ped_clear_ok and (
+                    fail_reason not in ("boundary_or_obstacle_violation", "obstacle_or_wall_collision", "continuation_collision", "pedestrian_overlap")
+                )
                 candidate_evals.append(
                     CandidateEvaluation(
                         sample_idx=s_idx,
@@ -664,6 +704,11 @@ class MIDAssistedDecisionAdapter:
                         local_congestion_count=0,
                         min_obstacle_clearance_m=0.0,
                         route_distance_m=float("inf"),
+                        walkability_ok=walkability_ok and (fail_reason != "boundary_or_obstacle_violation"),
+                        segment_collision_ok=segment_collision_ok and (fail_reason not in ("obstacle_or_wall_collision", "continuation_collision")),
+                        pedestrian_clearance_ok=ped_clear_ok,
+                        exit_reachability_ok=exit_reach_ok,
+                        safety_layer_ok=safety_ok,
                     )
                 )
             else:
@@ -694,6 +739,11 @@ class MIDAssistedDecisionAdapter:
                         local_congestion_count=cong_count,
                         min_obstacle_clearance_m=obs_clear,
                         route_distance_m=route_dist,
+                        walkability_ok=True,
+                        segment_collision_ok=True,
+                        pedestrian_clearance_ok=True,
+                        exit_reachability_ok=True,
+                        safety_layer_ok=True,
                     )
                 )
 
@@ -755,6 +805,11 @@ class MIDAssistedDecisionAdapter:
                 local_congestion_count=c.local_congestion_count,
                 min_obstacle_clearance_m=c.min_obstacle_clearance_m,
                 route_distance_m=c.route_distance_m,
+                walkability_ok=c.walkability_ok,
+                segment_collision_ok=c.segment_collision_ok,
+                pedestrian_clearance_ok=c.pedestrian_clearance_ok,
+                exit_reachability_ok=c.exit_reachability_ok,
+                safety_layer_ok=c.safety_layer_ok,
             )
             for c in candidate_evals
         )

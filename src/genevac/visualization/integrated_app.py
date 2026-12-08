@@ -21,8 +21,10 @@ import argparse
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum
+import json
 import math
 from pathlib import Path
+import random
 import sys
 import time
 import traceback
@@ -65,6 +67,7 @@ if str(HARSHA_SRC) in sys.path:
     sys.path.remove(str(HARSHA_SRC))
 sys.path.insert(0, str(PAVAN_SRC))
 
+import genevac.environment.geometry as p_geom
 import genevac.environment.serialization as p_serial
 import genevac.simulation.engine as p_engine
 import genevac.pedestrian.registry as p_reg
@@ -76,10 +79,13 @@ import genevac.visualization.coordinates as p_coords
 
 # Package Pavan's components into an explicit dictionary
 PAVAN = {
+    "Point": p_geom.Point,
     "load_building": p_serial.load_building,
     "SimulationEngine": p_engine.SimulationEngine,
     "PedestrianRegistry": p_reg.PedestrianRegistry,
+    "PedestrianState": p_models.PedestrianState,
     "PedestrianStatus": p_models.PedestrianStatus,
+    "get_exit_midpoint": p_movement.get_exit_midpoint,
     "generate_deterministic_route": p_movement.generate_deterministic_route,
     "is_position_in_walkable_space": p_movement.is_position_in_walkable_space,
     "check_collision": p_movement.check_collision,
@@ -90,9 +96,12 @@ PAVAN = {
     "Viewport": p_coords.Viewport,
 }
 
-# Step C: Restore Harsha's modules into sys.modules & sys.path
+# Step C: Purge temporary Pavan modules from sys.modules and restore Harsha's modules & sys.path
+for k in [m for m in list(sys.modules.keys()) if m == "genevac" or m.startswith("genevac.")]:
+    del sys.modules[k]
 sys.path.remove(str(PAVAN_SRC))
-sys.path.insert(0, str(HARSHA_SRC))
+if str(HARSHA_SRC) not in sys.path:
+    sys.path.insert(0, str(HARSHA_SRC))
 for k, v in harsha_modules.items():
     sys.modules[k] = v
 
@@ -224,12 +233,24 @@ class IntegratedSimulationApp:
         height: int = 860,
         fps: int = 30,
         mid_predictor: Optional[h_mid.EvacuationMIDPredictor] = None,
+        population_count: Optional[int] = None,
+        seed: int = 42,
     ) -> None:
+        if population_count is not None:
+            if isinstance(population_count, bool) or not isinstance(population_count, int) or population_count < 1:
+                raise ValueError(
+                    f"population_count must be a positive integer (>= 1) or None, got {population_count!r}"
+                )
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError(f"seed must be an integer, got {seed!r}")
+
         self.width = width
         self.height = height
         self.fps = fps
         self.dt = 0.1
         self.observation_interval = 0.4
+        self.requested_population_count: Optional[int] = population_count
+        self._predictor_injected: bool = mid_predictor is not None
 
         # Resolve building map
         default_map = PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"
@@ -309,8 +330,12 @@ class IntegratedSimulationApp:
         )
         self._latest_driven_mid: Dict[str, h_mid.MultiTrajectoryPrediction] = {}
         self.latest_recommendation: Optional[h_controller.MIDDecisionRecommendation] = None
-        self.base_seed: int = 42
+        self.base_seed: int = seed
         self._mid_training_error: Optional[str] = getattr(self.mid_predictor, "_training_error", None)
+        self._initial_population_count: int = 0
+        self._evacuation_timestamps: Dict[str, float] = {}
+        self._duplicate_evacuation_events: int = 0
+        self._clearance_time_s: Optional[float] = None
 
         # Parallel read-only ORIGINAL reference engine for live visual & HUD movement comparison
         self._baseline_ref_building: Any = None
@@ -429,14 +454,207 @@ class IntegratedSimulationApp:
             env.add_exit(h_env.Exit(id=ex.id, position=(mid_x, mid_y), width=ex.width))
         return env
 
+    def _is_default_cohort_valid_for_building(self, cohort: Sequence[Any], building: Any) -> bool:
+        """Return True iff every pedestrian in *cohort* is valid and walkable in *building*."""
+        area_ids = {a.id for a in getattr(building, "walkable_areas", [])}
+        for ped in cohort:
+            if ped.current_area_id is not None and ped.current_area_id not in area_ids:
+                return False
+            target_ex = building.get_exit(ped.target_exit_id) if ped.target_exit_id else None
+            if ped.target_exit_id is not None and target_ex is None:
+                return False
+            if not PAVAN["is_position_in_walkable_space"](ped.position, ped.radius, building, target_exit=target_ex):
+                return False
+        return True
+
+    def _create_cohort_for_building(
+        self,
+        building: Any,
+        population_count: Optional[int],
+        seed: int,
+    ) -> List[Any]:
+        """Build a deterministic, Part 1-validated pedestrian cohort for *building*.
+
+        - When ``population_count is None``: preserves Part 1's exact
+          ``create_default_pedestrian_cohort()`` whenever valid for *building*
+          (100% backward compatible on ``building_main``); otherwise deterministically
+          spawns a valid 8-pedestrian cohort for custom layouts.
+        - When ``population_count >= 1``: deterministically spawns exactly
+          ``population_count`` non-overlapping pedestrians inside valid walkable
+          areas with verified routes to an open exit, raising ``ValueError`` if
+          safe placement is infeasible.
+        """
+        if population_count is None:
+            default_cohort = PAVAN["create_default_pedestrian_cohort"]()
+            if self._is_default_cohort_valid_for_building(default_cohort, building):
+                return default_cohort
+            target_count = len(default_cohort)
+        else:
+            target_count = population_count
+
+        open_exits = [ex for ex in building.exits if ex.is_open]
+        if not open_exits:
+            raise ValueError(f"Building '{building.id}' has no open exits for pedestrian spawning.")
+        if not building.walkable_areas:
+            raise ValueError(f"Building '{building.id}' has no walkable areas for pedestrian spawning.")
+
+        PointCls = PAVAN["Point"]
+        PedStateCls = PAVAN["PedestrianState"]
+        rng = random.Random(seed)
+        radius = 0.3
+        margin = 0.6
+        peds: List[Any] = []
+        max_attempts = max(2500, target_count * 300)
+
+        for _ in range(max_attempts):
+            if len(peds) >= target_count:
+                break
+            area = rng.choice(building.walkable_areas)
+            b = area.bounds
+            if b.width <= 2.0 * margin or b.height <= 2.0 * margin:
+                continue
+            x = rng.uniform(b.left + margin, b.right - margin)
+            y = rng.uniform(b.top + margin, b.bottom - margin)
+            pt = PointCls(x, y)
+
+            sorted_exits = sorted(
+                open_exits,
+                key=lambda ex: math.hypot(
+                    PAVAN["get_exit_midpoint"](ex).x - x,
+                    PAVAN["get_exit_midpoint"](ex).y - y,
+                ),
+            )
+            chosen_exit = None
+            for ex in sorted_exits:
+                if not PAVAN["is_position_in_walkable_space"](pt, radius, building, target_exit=ex):
+                    continue
+                if any(PAVAN["check_pedestrian_overlap"](pt, radius, other.position, other.radius) for other in peds):
+                    break
+                route = PAVAN["generate_deterministic_route"](building, pt, area.id, ex.id, radius=radius)
+                if route:
+                    chosen_exit = ex
+                    break
+            if chosen_exit is None:
+                continue
+
+            peds.append(
+                PedStateCls(
+                    id=f"ped_{len(peds) + 1}",
+                    position=pt,
+                    target_exit_id=chosen_exit.id,
+                    current_area_id=area.id,
+                    preferred_speed=round(rng.uniform(1.15, 1.5), 2),
+                    radius=radius,
+                )
+            )
+
+        if len(peds) < target_count:
+            raise ValueError(
+                f"Unable to safely place requested population_count={target_count} in building "
+                f"'{building.id}' without wall/obstacle/pedestrian conflicts "
+                f"(placed {len(peds)}/{target_count})."
+            )
+        return peds
+
+    def get_mid_provenance_summary(self) -> Dict[str, Any]:
+        """Return explicit provenance classifying how the active MID predictor was initialized."""
+        prov = dict(getattr(self.mid_predictor, "training_provenance", {}) or {})
+        training_source = str(prov.get("training_source", "untrained"))
+        is_trained = bool(getattr(self.mid_predictor, "is_trained", False))
+        if not is_trained:
+            init_mode = "untrained_injected" if self._predictor_injected else "untrained_default"
+        elif self._predictor_injected:
+            if "loso" in training_source.lower() or "checkpoint" in training_source.lower() or "eth" in training_source.lower():
+                init_mode = "loaded_checkpoint_injected"
+            else:
+                init_mode = "trained_caller_injected"
+        elif training_source == h_social_train.TRAINING_SOURCE_NAME:
+            init_mode = "synthetic_social_rollout_pretraining"
+        else:
+            init_mode = "trained_default"
+
+        return {
+            "initialization_mode": init_mode,
+            "caller_injected": self._predictor_injected,
+            "is_trained": is_trained,
+            "training_source": training_source,
+            "training_sample_count": int(prov.get("training_sample_count", 0)),
+            "training_epochs_completed": int(prov.get("training_epochs_completed", 0)),
+            "training_error": self._mid_training_error,
+        }
+
+    def get_run_metadata(self) -> Dict[str, Any]:
+        """Return strict-JSON-safe metadata summarizing the current simulation run."""
+        active_cnt = 0
+        evac_cnt = 0
+        blocked_cnt = 0
+        step_cnt = 0
+        ts = 0.0
+        if self.engine is not None:
+            step_cnt = int(self.engine.clock.step_count)
+            ts = float(self.engine.clock.timestamp)
+            for ped in self.engine.registry:
+                st = str(getattr(ped.status, "value", ped.status)).lower()
+                if st == "evacuated":
+                    evac_cnt += 1
+                elif st == "blocked":
+                    blocked_cnt += 1
+                elif st == "active":
+                    active_cnt += 1
+
+        completed = (self._initial_population_count > 0 and evac_cnt == self._initial_population_count)
+        clearance = (
+            round(self._clearance_time_s, 6)
+            if (completed and self._clearance_time_s is not None and math.isfinite(self._clearance_time_s))
+            else None
+        )
+        return {
+            "layout_id": str(self.building.id),
+            "map_path": str(self.map_path).replace("\\", "/"),
+            "building_dimensions_m": {
+                "width": float(self.building.width),
+                "height": float(self.building.height),
+            },
+            "seed": self.base_seed,
+            "requested_population": self.requested_population_count,
+            "actual_initial_population": self._initial_population_count,
+            "active_population": active_cnt,
+            "completed_population": evac_cnt,
+            "blocked_population": blocked_cnt,
+            "simulation_status": "COMPLETED" if completed else "INCOMPLETE",
+            "step_count": step_cnt,
+            "timestamp_s": round(ts, 6),
+            "clearance_time_s": clearance,
+            "evacuation_timestamps": {k: round(v, 6) for k, v in sorted(self._evacuation_timestamps.items())},
+            "duplicate_evacuation_events": self._duplicate_evacuation_events,
+            "operating_mode": self.operating_mode.value,
+            "mid_status": self.mid_status.value,
+            "cv_status": self.cv_status.value,
+            "latest_prediction_error": self.latest_prediction_error,
+            "mid_provenance": self.get_mid_provenance_summary(),
+            "heatmap_enabled": bool(self.show_heatmap),
+        }
+
+    def export_run_summary_json(self, path: str | Path) -> Dict[str, Any]:
+        """Write strict standard JSON (allow_nan=False) run metadata summary to *path*."""
+        payload = self.get_run_metadata()
+        out = Path(path)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
+        return payload
+
     def reset_simulation(self) -> None:
         """Reset Pavan's SimulationEngine, Part 2 analytics buffers, and prediction caches."""
         for ex in self.building.exits:
             ex.open()
-        cohort = PAVAN["create_default_pedestrian_cohort"]()
+        cohort = self._create_cohort_for_building(self.building, self.requested_population_count, self.base_seed)
         registry = PAVAN["PedestrianRegistry"]()
         for ped in cohort:
             registry.register(ped)
+        self._initial_population_count = len(cohort)
+        self._evacuation_timestamps.clear()
+        self._duplicate_evacuation_events = 0
+        self._clearance_time_s = None
 
         self.engine = PAVAN["SimulationEngine"](
             building=self.building,
@@ -457,7 +675,9 @@ class IntegratedSimulationApp:
         self._baseline_ref_building = PAVAN["load_building"](self.map_path)
         for ex in self._baseline_ref_building.exits:
             ex.open()
-        ref_cohort = PAVAN["create_default_pedestrian_cohort"]()
+        ref_cohort = self._create_cohort_for_building(
+            self._baseline_ref_building, self.requested_population_count, self.base_seed
+        )
         ref_registry = PAVAN["PedestrianRegistry"]()
         for rped in ref_cohort:
             ref_registry.register(rped)
@@ -589,6 +809,18 @@ class IntegratedSimulationApp:
             pts = self.actual_traversed_paths.setdefault(ped.id, [])
             if not pts or pts[-1][0] < step:
                 pts.append((step, ts, fx, fy))
+            st = str(getattr(ped.status, "value", ped.status)).lower()
+            if st == "evacuated":
+                if ped.id not in self._evacuation_timestamps:
+                    self._evacuation_timestamps[ped.id] = ts
+            elif ped.id in self._evacuation_timestamps:
+                self._duplicate_evacuation_events += 1
+        if (
+            self._clearance_time_s is None
+            and self._initial_population_count > 0
+            and len(self._evacuation_timestamps) == self._initial_population_count
+        ):
+            self._clearance_time_s = ts
 
     def _complete_pending_causal_traces(self) -> None:
         """Finalize pending causal traces after the subsequent engine physics step completes."""
@@ -2508,7 +2740,14 @@ class IntegratedSimulationApp:
             _epochs = int(mid_prov.get("training_epochs_completed", 10))
             _samples = int(mid_prov.get("training_sample_count", 54))
             _soc_tag = "|Social" if mid_prov.get("has_social_interactions", True) else ""
-            mid_prov_txt = f"TRAINED ({_epochs}ep, {_samples}smp{_soc_tag})"
+            _src = str(mid_prov.get("training_source", ""))
+            if _src == h_social_train.TRAINING_SOURCE_NAME and not self._predictor_injected:
+                _prefix = "SYNTH-PRETRAIN"
+            elif self._predictor_injected:
+                _prefix = "INJECTED"
+            else:
+                _prefix = "TRAINED"
+            mid_prov_txt = f"{_prefix} ({_epochs}ep, {_samples}smp{_soc_tag})"
             mid_prov_col = (74, 222, 128)
         else:
             mid_prov_txt = "UNTRAINED (Random Init)"
@@ -2939,6 +3178,18 @@ def main() -> None:
         default=str(PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"),
         help="Path to building JSON layout file",
     )
+    parser.add_argument(
+        "--population",
+        type=int,
+        default=None,
+        help="Optional pedestrian population count (>= 1). Defaults to Part 1 cohort on building_main.",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Deterministic random seed for spawning and stochastic prediction (default: 42)",
+    )
     parser.add_argument("--width", type=int, default=1440, help="Window width (default: 1440)")
     parser.add_argument("--height", type=int, default=860, help="Window height (default: 860)")
     parser.add_argument("--fps", type=int, default=30, help="Frames per second")
@@ -2957,7 +3208,12 @@ def main() -> None:
     args = parser.parse_args()
 
     app = IntegratedSimulationApp(
-        map_path=args.map, width=args.width, height=args.height, fps=args.fps
+        map_path=args.map,
+        width=args.width,
+        height=args.height,
+        fps=args.fps,
+        population_count=args.population,
+        seed=args.seed,
     )
     if args.mode == "prediction":
         app.operating_mode = OperatingMode.MID_PREDICTION_ONLY
