@@ -1,0 +1,14 @@
+claim_id,paper_location,metric_claimed,paper_value,verified_value,status,notes
+PC01,Table 2 / Page 2,CV ETH ADE (51 ETH windows),1.0161,1.016105,EXACT_MATCH,4-decimal rounding of 1.016105
+PC02,Table 2 / Page 2,Social-LSTM ETH ADE (51 ETH windows),1.0049,1.004889,EXACT_MATCH,4-decimal rounding of synchronized 1.004889
+PC03,Table 2 / Page 2,EvacMID ETH Mean-Traj ADE (51 ETH windows),1.0283,1.028324,EXACT_MATCH,4-decimal rounding of synchronized 1.028324
+PC04,Table 2 / Page 2,EvacMID HOTEL Oracle Best-of-20 ADE (145 HOTEL windows),0.3094,0.309417,EXACT_MATCH,Strictly labeled Oracle Best-of-20
+PC05,Table 3 / Page 2,EvacMID Evaluation Coverage,2350/2350 (1.000),2350/2350 (1.0),EXACT_MATCH,"All 5 subsets 0 fail, 0 excluded"
+PC06,Table 4 / Page 4,EvacMID ETH Mean / P95 Latency (ms),21.89 / 25.29,21.888 / 25.2912,EXACT_MATCH,"Batch=1, CPU, 2 warm-ups excluded; backed by raw_latency.csv"
+PC07,Table 4 / Page 4,MIDPredictor UNIV Mean / P95 Latency (ms),128.08 / 142.05,128.0791 / 142.0517,EXACT_MATCH,"Batch=1, CPU, 2 warm-ups excluded; backed by raw_latency.csv"
+PC08,Table 5 / Page 5,"Safety Layer Wall Violations (N=4,8,16)","16->0, 36->0, 44->0 (96->0)","16->0, 36->0, 44->0",EXACT_MATCH,Trajectory-level counts
+PC09,Table 5 / Page 5,Safety Layer Pairwise Colliding Pairs (N=8),29/280 -> 1/280,29/280 -> 1/280,EXACT_MATCH,Predicted-to-predicted pairs across 10 ticks
+PC10,Table 5 / Page 5,Safety Layer Infeasible Trajectories (N=16),3 (1.88%),3/160 = 1.875%,EXACT_MATCH,Rounded to 2 decimals
+PC11,Table 6 / Page 7,SFM N=10 Pair-Timesteps vs Unique Pairs,0 pair-timesteps / 1 unique pair,0 / 1 (min_sep=0.5962m),MINOR_INCONSISTENCY,sfm.py counts active agents at step end with d<0.599m; post-hoc counts all steps with d<0.600m (boundary 0.5962m missed or exited)
+PC12,Table 6 / Page 7,SFM N=32 Clearance / Throughput / Collisions,13.6s / 2.3529 ped/s / 143 / 42,13.6s / 2.3529 ped/s / 143 / 42,EXACT_MATCH,Matches SFM run and independent check
+PC13,Figure 6b / Page 7,"Phase 6B ERSI 6-seed Mean (N=4,10,20,32)","96.0, 91.5, 85.2, 75.7","95.955, 91.453, 85.224, 75.714",EXACT_MATCH,1-decimal rounding on chart; provisional equal weights & V=10m explicitly noted

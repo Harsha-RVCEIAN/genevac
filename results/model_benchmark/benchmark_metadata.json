@@ -1,5 +1,5 @@
 {
-  "benchmark_version": "module_b_complete_model_benchmark_v1",
+  "benchmark_version": "module_b_complete_model_benchmark_v2_synchronized",
   "hardware": {
     "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
     "logical_cores": 22,
@@ -31,33 +31,33 @@
   "identical_sample_id_verification": {
     "ETH": {
       "total_samples": 51,
-      "cv_eq_social_lstm": true,
-      "cv_eq_evacuation_mid": true,
-      "cv_eq_mid_core": true
+      "cv_eq_SocialLSTMPredictor": true,
+      "cv_eq_EvacuationMIDPredictor": true,
+      "cv_eq_MIDPredictor": true
     },
     "HOTEL": {
       "total_samples": 145,
-      "cv_eq_social_lstm": true,
-      "cv_eq_evacuation_mid": true,
-      "cv_eq_mid_core": true
+      "cv_eq_SocialLSTMPredictor": true,
+      "cv_eq_EvacuationMIDPredictor": true,
+      "cv_eq_MIDPredictor": true
     },
     "ZARA1": {
       "total_samples": 183,
-      "cv_eq_social_lstm": true,
-      "cv_eq_evacuation_mid": true,
-      "cv_eq_mid_core": true
+      "cv_eq_SocialLSTMPredictor": true,
+      "cv_eq_EvacuationMIDPredictor": true,
+      "cv_eq_MIDPredictor": true
     },
     "ZARA2": {
       "total_samples": 379,
-      "cv_eq_social_lstm": true,
-      "cv_eq_evacuation_mid": true,
-      "cv_eq_mid_core": true
+      "cv_eq_SocialLSTMPredictor": true,
+      "cv_eq_EvacuationMIDPredictor": true,
+      "cv_eq_MIDPredictor": true
     },
     "UNIV": {
       "total_samples": 1592,
-      "cv_eq_social_lstm": true,
-      "cv_eq_evacuation_mid": true,
-      "cv_eq_mid_core": true
+      "cv_eq_SocialLSTMPredictor": true,
+      "cv_eq_EvacuationMIDPredictor": true,
+      "cv_eq_MIDPredictor": true
     }
   },
   "external_or_untrained_models": {
@@ -147,5 +147,50 @@
       "engine_only_wall_ms": 2777.85,
       "ms_per_physics_step": 69.446
     }
-  ]
+  ],
+  "generated_at_utc": "2026-12-08T14:47:14.811710+00:00",
+  "eth_ucy_scope_clarification": {
+    "eth_only_windows": 51,
+    "all_5_subsets_total_windows": 2350,
+    "windows_by_subset": {
+      "ETH": 51,
+      "HOTEL": 145,
+      "ZARA1": 183,
+      "ZARA2": 379,
+      "UNIV": 1592
+    }
+  },
+  "checkpoint_sha256": {
+    "ETH": {
+      "ConstantVelocityPredictor": "NONE",
+      "SocialLSTMPredictor": "ffbaf5a24949aa5aebe6433c5709a395877e60fef76f66c1a55c563e878baf3e",
+      "EvacuationMIDPredictor": "b67e351d7a80c16889c8036aab93f26dc82a32158741eaa712f6389812c4185f",
+      "MIDPredictor": "2f5a6f274db5e204325622db085c91f6fe605d823877003ac137549afc1b2092"
+    },
+    "HOTEL": {
+      "ConstantVelocityPredictor": "NONE",
+      "SocialLSTMPredictor": "d9c8017e0d2b3e1a2c1e9fdafd1799954b8a7e2db9f894793cd3e4ead6ec8470",
+      "EvacuationMIDPredictor": "fc56f2aadf17a5b7e85bb3c05fdcd5f86b4dea2048f00b4e0294e0eac8f51171",
+      "MIDPredictor": "2d2c84a9b2a09e6a264a3938f1aef7bb6f1285868c7d58c296c00f8761461a42"
+    },
+    "ZARA1": {
+      "ConstantVelocityPredictor": "NONE",
+      "SocialLSTMPredictor": "6268a6b90420c3097200603610c6365cf09736ea07cb976336a69a7e4511d4f5",
+      "EvacuationMIDPredictor": "ea9c0667dcbb8c7cd78cc819bc32278368bda2edd3258937f18f156ef0454016",
+      "MIDPredictor": "c06d38290069305eee5a4e33fa1aa76f22bd3091c107e7cb9bd84d0a3f4dcecf"
+    },
+    "ZARA2": {
+      "ConstantVelocityPredictor": "NONE",
+      "SocialLSTMPredictor": "c73a82e8b77c9fea6b2541ee8899962561179f120bd1db36b98b9686669c8fe6",
+      "EvacuationMIDPredictor": "9e724f5fb8caa32c8630cd9e51fffa7cc3a8cc8b2d26dfaf94303a4658e44993",
+      "MIDPredictor": "92788428c88e8c9c10c9c431c7f9a576ede0b6863634dc26191a1ea36d511c9b"
+    },
+    "UNIV": {
+      "ConstantVelocityPredictor": "NONE",
+      "SocialLSTMPredictor": "1b4ff757dacc0eaecbd4511a36ff34eb4e22be1542e4976b0417c77fa8c5c8f8",
+      "EvacuationMIDPredictor": "228eb7094ff38d3b68fe0e67af28d8ad0b48418bac3406087ce9bbb6e83f216d",
+      "MIDPredictor": "d3eebf92e0079f28371de4628361eaee8639326f9a5edf3d183583ba3de11ac1"
+    }
+  },
+  "raw_latency_csv": "results/model_benchmark/raw_latency.csv"
 }

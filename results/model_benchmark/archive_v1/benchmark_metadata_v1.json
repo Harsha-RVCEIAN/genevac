@@ -1,0 +1,151 @@
+{
+  "benchmark_version": "module_b_complete_model_benchmark_v1",
+  "hardware": {
+    "cpu": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "logical_cores": 22,
+    "python_version": "3.11.9",
+    "torch_version": "2.4.1+cpu",
+    "cuda_available": false,
+    "device_used": "cpu"
+  },
+  "eth_ucy_protocol": {
+    "subsets": [
+      "ETH",
+      "HOTEL",
+      "ZARA1",
+      "ZARA2",
+      "UNIV"
+    ],
+    "history_length": 8,
+    "prediction_horizon": 12,
+    "dt_s": 0.4,
+    "stride": 20,
+    "window_type": "strictly_non_overlapping_20_step_windows",
+    "include_neighbors": true,
+    "k_samples_stochastic": 20,
+    "seed": 42,
+    "warmup_calls_excluded_from_latency": 2,
+    "split_provenance": "Official ETH/UCY LOSO held-out test scenes (zero test-scene leakage); train/val are trajectory-disjoint partitions of non-test scenes.",
+    "sdd_status": "NOT EVALUATED \u2014 EXTERNAL_DATA_REQUIRED (missing verified pixel-to-meter homographies)"
+  },
+  "identical_sample_id_verification": {
+    "ETH": {
+      "total_samples": 51,
+      "cv_eq_social_lstm": true,
+      "cv_eq_evacuation_mid": true,
+      "cv_eq_mid_core": true
+    },
+    "HOTEL": {
+      "total_samples": 145,
+      "cv_eq_social_lstm": true,
+      "cv_eq_evacuation_mid": true,
+      "cv_eq_mid_core": true
+    },
+    "ZARA1": {
+      "total_samples": 183,
+      "cv_eq_social_lstm": true,
+      "cv_eq_evacuation_mid": true,
+      "cv_eq_mid_core": true
+    },
+    "ZARA2": {
+      "total_samples": 379,
+      "cv_eq_social_lstm": true,
+      "cv_eq_evacuation_mid": true,
+      "cv_eq_mid_core": true
+    },
+    "UNIV": {
+      "total_samples": 1592,
+      "cv_eq_social_lstm": true,
+      "cv_eq_evacuation_mid": true,
+      "cv_eq_mid_core": true
+    }
+  },
+  "external_or_untrained_models": {
+    "TrajectronPredictor": "NOT EVALUATED \u2014 EXTERNAL DEPENDENCY/CHECKPOINT UNAVAILABLE (GENEVAC_TRAJECTRON_REPO unset -> No module named 'environment'; trained checkpoint exists only for ETH, not HOTEL/UNIV/ZARA1/ZARA2)",
+    "LayoutConditionedMIDPredictor": "NOT EVALUATED \u2014 NO TRAINED CHECKPOINT AVAILABLE (implemented in src/genevac/prediction/mid_layout.py with 1777059 parameters, no .pt checkpoint on disk)"
+  },
+  "sfm_evacuation_benchmark": [
+    {
+      "simulator": "SocialForceEvacuationBaseline",
+      "population": 4,
+      "seed": 42,
+      "evacuated_count": 4,
+      "completion_rate": 1.0,
+      "clearance_time_s": 11.4,
+      "throughput_ped_per_s": 0.3509,
+      "wall_obstacle_violations": 0,
+      "colliding_pair_timesteps": 0,
+      "unique_colliding_pairs": 0,
+      "min_separation_m": 0.7035,
+      "wall_runtime_s": 0.088
+    },
+    {
+      "simulator": "SocialForceEvacuationBaseline",
+      "population": 10,
+      "seed": 42,
+      "evacuated_count": 10,
+      "completion_rate": 1.0,
+      "clearance_time_s": 11.5,
+      "throughput_ped_per_s": 0.8696,
+      "wall_obstacle_violations": 0,
+      "colliding_pair_timesteps": 0,
+      "unique_colliding_pairs": 1,
+      "min_separation_m": 0.5962,
+      "wall_runtime_s": 0.493
+    },
+    {
+      "simulator": "SocialForceEvacuationBaseline",
+      "population": 20,
+      "seed": 42,
+      "evacuated_count": 20,
+      "completion_rate": 1.0,
+      "clearance_time_s": 11.9,
+      "throughput_ped_per_s": 1.6807,
+      "wall_obstacle_violations": 0,
+      "colliding_pair_timesteps": 3,
+      "unique_colliding_pairs": 3,
+      "min_separation_m": 0.0,
+      "wall_runtime_s": 0.437
+    },
+    {
+      "simulator": "SocialForceEvacuationBaseline",
+      "population": 32,
+      "seed": 42,
+      "evacuated_count": 32,
+      "completion_rate": 1.0,
+      "clearance_time_s": 13.6,
+      "throughput_ped_per_s": 2.3529,
+      "wall_obstacle_violations": 41,
+      "colliding_pair_timesteps": 143,
+      "unique_colliding_pairs": 42,
+      "min_separation_m": 0.0,
+      "wall_runtime_s": 0.975
+    }
+  ],
+  "integrated_app_scalability": [
+    {
+      "layout": "building_main",
+      "population": 10,
+      "steps": 40,
+      "simulated_s": 4.0,
+      "engine_only_wall_ms": 573.91,
+      "ms_per_physics_step": 14.348
+    },
+    {
+      "layout": "building_main",
+      "population": 25,
+      "steps": 40,
+      "simulated_s": 4.0,
+      "engine_only_wall_ms": 1455.21,
+      "ms_per_physics_step": 36.38
+    },
+    {
+      "layout": "building_main",
+      "population": 50,
+      "steps": 40,
+      "simulated_s": 4.0,
+      "engine_only_wall_ms": 2777.85,
+      "ms_per_physics_step": 69.446
+    }
+  ]
+}

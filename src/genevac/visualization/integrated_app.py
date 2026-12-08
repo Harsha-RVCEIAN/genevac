@@ -42,6 +42,7 @@ import torch
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 HARSHA_SRC = PROJECT_ROOT / "src"
 PAVAN_SRC = PROJECT_ROOT / "pavan-part1-reference" / "src"
+DEFAULT_MAP_PATH = PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"
 
 # Step A: Load Harsha's Part 2 modules
 if str(HARSHA_SRC) not in sys.path:
@@ -50,6 +51,7 @@ if str(HARSHA_SRC) not in sys.path:
 import genevac.environment as h_env
 import genevac.environment.serialization as h_env_serial
 import genevac.environment.generation.factory as h_layout_factory
+from genevac.environment.generation.factory import resolve_building_map_path
 import genevac.environment.generation.validation as h_layout_val
 import genevac.prediction.adapter as h_adapter
 import genevac.prediction.baseline as h_baseline
@@ -276,6 +278,7 @@ class IntegratedSimulationApp:
 
         # Layout provenance & canonical Building (single common Building contract)
         self.layout_source: str = "json_map"
+        self._is_startup_fallback: bool = False
         self.layout_family: Optional[h_layout_factory.LayoutFamily] = None
         self.layout_outcome: Optional[h_layout_factory.ValidatedLayoutOutcome] = None
         self.layout_validation_report: Optional[h_layout_val.LayoutValidationReport] = None
@@ -289,10 +292,15 @@ class IntegratedSimulationApp:
                 layout_overrides=layout_overrides,
                 geometry_seed=self.geometry_seed,
             )
+        elif map_path is not None:
+            self._load_json_map_building(map_path)
+        elif start_in_launcher:
+            if DEFAULT_MAP_PATH.is_file():
+                self._load_json_map_building(DEFAULT_MAP_PATH)
+            else:
+                self._load_startup_fallback_building(geometry_seed=self.geometry_seed)
         else:
-            default_map = PROJECT_ROOT / "pavan-part1-reference" / "maps" / "building_main.json"
-            resolved_map = Path(map_path) if map_path is not None else default_map
-            self._load_json_map_building(resolved_map)
+            self._load_json_map_building(DEFAULT_MAP_PATH)
 
         self.engine: Any = None
         self._layout_selector_active: bool = bool(start_in_launcher)
@@ -488,6 +496,7 @@ class IntegratedSimulationApp:
         assert outcome.building is not None
         pavan_bldg = self._to_pavan_building(outcome.building)
         self.layout_source = "procedural"
+        self._is_startup_fallback = False
         self.layout_family = outcome.family
         self.layout_outcome = outcome
         self.layout_validation_report = outcome.validation_report
@@ -496,18 +505,39 @@ class IntegratedSimulationApp:
         self.canonical_building = outcome.building
         self.building = pavan_bldg
 
-    def _load_json_map_building(self, map_path: Path) -> None:
-        """Load, validate, and adapt an existing JSON Building map."""
-        if not map_path.is_file():
-            raise FileNotFoundError(f"Building map not found: {map_path}")
-        canonical_bldg = h_env_serial.load_building(map_path)
+    def _load_startup_fallback_building(self, geometry_seed: int = 42) -> None:
+        """Initialize a clearly tagged temporary procedural Building for --launcher when no default JSON map exists."""
+        outcome = h_layout_factory.generate_layout(
+            h_layout_factory.LayoutFamily.OPEN_HALL,
+            seed=geometry_seed,
+            building_id=f"startup_fallback_open_hall_seed{geometry_seed}",
+            validate=True,
+            raise_on_error=True,
+        )
+        assert outcome.building is not None
+        pavan_bldg = self._to_pavan_building(outcome.building)
+        self.layout_source = "startup_fallback"
+        self._is_startup_fallback = True
+        self.layout_family = outcome.family
+        self.layout_outcome = outcome
+        self.layout_validation_report = outcome.validation_report
+        self.geometry_seed = int(geometry_seed)
+        self.map_path = None
+        self.canonical_building = outcome.building
+        self.building = pavan_bldg
+
+    def _load_json_map_building(self, map_path: str | Path) -> None:
+        """Resolve, load, validate, and adapt an existing JSON Building map."""
+        resolved_path = resolve_building_map_path(map_path, PROJECT_ROOT)
+        canonical_bldg = h_env_serial.load_building(resolved_path)
         val_report = h_layout_val.LayoutValidator().validate_layout(canonical_bldg)
-        pavan_bldg = PAVAN["load_building"](map_path)
+        pavan_bldg = PAVAN["load_building"](resolved_path)
         self.layout_source = "json_map"
+        self._is_startup_fallback = False
         self.layout_family = None
         self.layout_outcome = None
         self.layout_validation_report = val_report
-        self.map_path = map_path
+        self.map_path = resolved_path
         self.canonical_building = canonical_bldg
         self.building = pavan_bldg
 
@@ -517,7 +547,7 @@ class IntegratedSimulationApp:
             self.engine.pause()
         initial_choice = (
             self.layout_family.value
-            if (self.layout_source == "procedural" and self.layout_family is not None)
+            if (self.layout_source in ("procedural", "startup_fallback") and self.layout_family is not None)
             else h_layout_selector.JSON_MAP_CHOICE
         )
         self._layout_selector = h_layout_selector.LayoutSelectorScreen(
@@ -585,9 +615,7 @@ class IntegratedSimulationApp:
                 new_map_path: Optional[Path] = None
             else:
                 assert map_path is not None
-                mp = Path(map_path)
-                if not mp.is_file():
-                    return False, [f"Building map not found: {mp}"]
+                mp = resolve_building_map_path(map_path, PROJECT_ROOT)
                 new_canonical = h_env_serial.load_building(mp)
                 new_val_report = h_layout_val.LayoutValidator().validate_layout(new_canonical)
                 if not new_val_report.is_valid:
@@ -607,6 +635,7 @@ class IntegratedSimulationApp:
         # Save previous state in case cohort placement fails
         prev_state = (
             self.layout_source,
+            self._is_startup_fallback,
             self.layout_family,
             self.layout_outcome,
             self.layout_validation_report,
@@ -619,6 +648,7 @@ class IntegratedSimulationApp:
         )
         try:
             self.layout_source = new_source
+            self._is_startup_fallback = False
             self.layout_family = new_family
             self.layout_outcome = new_outcome
             self.layout_validation_report = new_val_report
@@ -661,6 +691,7 @@ class IntegratedSimulationApp:
         except Exception as exc:
             (
                 self.layout_source,
+                self._is_startup_fallback,
                 self.layout_family,
                 self.layout_outcome,
                 self.layout_validation_report,
@@ -912,6 +943,7 @@ class IntegratedSimulationApp:
             "layout_id": str(self.building.id),
             "building_id": str(self.building.id),
             "layout_source": self.layout_source,
+            "is_startup_fallback": bool(self._is_startup_fallback),
             "layout_family": self.layout_family.value if self.layout_family is not None else None,
             "layout_config": layout_cfg_dict,
             "is_pavan_default_config": is_pavan_default,

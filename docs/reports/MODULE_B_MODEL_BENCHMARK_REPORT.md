@@ -2,7 +2,8 @@
 
 **Branch:** Local `harsha` (zero GitHub/remote operations, `stash@{0}` preserved)  
 **Hardware & Runtime:** Intel x86-64 (`Intel64 Family 6 Model 170 Stepping 4`, `22` logical cores), Python `3.11.9`, PyTorch `2.4.1+cpu`, `device = cpu`, `CUDA = False`, `batch_size = 1`, `warmup_calls = 2` (excluded from timing).  
-**Machine-Readable Artifacts:** `results/model_benchmark/{model_accuracy.csv,model_latency.csv,model_coverage.csv,model_safety.csv,benchmark_metadata.json}`  
+**Machine-Readable Artifacts:** `results/model_benchmark/{model_accuracy.csv,model_latency.csv,raw_latency.csv,model_coverage.csv,model_safety.csv,benchmark_metadata.json}`  
+**Evaluation Scope Clarification:** `51` windows refers strictly to the **ETH-only** held-out subset; `2,350` windows is the **complete 5-subset ETH/UCY LOSO evaluation** (`ETH 51 + HOTEL 145 + ZARA1 183 + ZARA2 379 + UNIV 1,592`).  
 **Final Verdict:** **`MODEL_BENCHMARK_PARTIALLY_VERIFIED`**
 
 ---
@@ -26,25 +27,25 @@
 | Subset (`N`) | Model | Protocol | Det. / Mean-Traj ADE (m) | Det. / Mean-Traj FDE (m) | Mean-of-K ADE (m) | Mean-of-K FDE (m) | Oracle Best-of-K ADE (m) | Oracle Best-of-K FDE (m) | Sample Diversity (m) | Coverage |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **ETH (`51`)** | `ConstantVelocityPredictor` | Det. (`K=1`) | 1.0161 | 2.1937 | — | — | — | — | — | 1.000 |
-| **ETH (`51`)** | `SocialLSTMPredictor` | Det. (`K=1`) | **1.0053** | **2.0230** | — | — | — | — | — | 1.000 |
-| **ETH (`51`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 1.0446 | 2.1824 | 1.0830 | 2.2560 | **0.7828** | 1.4865 | 0.3914 | 1.000 |
-| **ETH (`51`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.8070 | 3.4006 | 2.0467 | 3.7609 | 0.9207 | **1.3824** | 1.4258 | 1.000 |
+| **ETH (`51`)** | `SocialLSTMPredictor` | Det. (`K=1`) | **1.0049** | **2.0341** | — | — | — | — | — | 1.000 |
+| **ETH (`51`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 1.0283 | 2.1565 | 1.0612 | 2.2226 | **0.7804** | 1.5236 | 0.3516 | 1.000 |
+| **ETH (`51`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.7945 | 3.1772 | 2.0506 | 3.5893 | 0.9284 | **1.2897** | 1.4830 | 1.000 |
 | **HOTEL (`145`)** | `ConstantVelocityPredictor` | Det. (`K=1`) | **0.4424** | **0.8719** | — | — | — | — | — | 1.000 |
-| **HOTEL (`145`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.9054 | 2.0013 | — | — | — | — | — | 1.000 |
-| **HOTEL (`145`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.4861 | 0.9470 | 0.5770 | 1.1462 | **0.2897** | **0.4713** | 0.3852 | 1.000 |
-| **HOTEL (`145`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.1186 | 2.2140 | 1.4651 | 2.8132 | 0.7124 | 1.3357 | 1.2238 | 1.000 |
+| **HOTEL (`145`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.9263 | 2.0456 | — | — | — | — | — | 1.000 |
+| **HOTEL (`145`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.4740 | 0.9294 | 0.5534 | 1.0989 | **0.3094** | **0.5009** | 0.3496 | 1.000 |
+| **HOTEL (`145`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.1351 | 2.2926 | 1.4388 | 2.8092 | 0.7086 | 1.2445 | 1.1990 | 1.000 |
 | **ZARA1 (`183`)** | `ConstantVelocityPredictor` | Det. (`K=1`) | **0.4511** | **0.9945** | — | — | — | — | — | 1.000 |
-| **ZARA1 (`183`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.5211 | 1.1170 | — | — | — | — | — | 1.000 |
-| **ZARA1 (`183`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.4660 | 1.0073 | 0.5563 | 1.1792 | **0.3006** | **0.5106** | 0.3927 | 1.000 |
-| **ZARA1 (`183`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.0896 | 2.0091 | 1.3945 | 2.4187 | 0.4793 | 0.6443 | 1.2827 | 1.000 |
+| **ZARA1 (`183`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.4837 | 1.0758 | — | — | — | — | — | 1.000 |
+| **ZARA1 (`183`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.4612 | 0.9859 | 0.5376 | 1.1415 | **0.2904** | **0.5398** | 0.3587 | 1.000 |
+| **ZARA1 (`183`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 0.8663 | 1.6625 | 1.1691 | 2.0794 | 0.4560 | 0.6012 | 1.1367 | 1.000 |
 | **ZARA2 (`379`)** | `ConstantVelocityPredictor` | Det. (`K=1`) | **0.3939** | **0.8795** | — | — | — | — | — | 1.000 |
-| **ZARA2 (`379`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.4384 | 0.9726 | — | — | — | — | — | 1.000 |
-| **ZARA2 (`379`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.4427 | 0.9618 | 0.5469 | 1.1800 | **0.2936** | **0.4874** | 0.3893 | 1.000 |
-| **ZARA2 (`379`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.3872 | 1.8254 | 1.6647 | 2.3218 | 0.4850 | 0.5985 | 1.4760 | 1.000 |
+| **ZARA2 (`379`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.4436 | 0.9745 | — | — | — | — | — | 1.000 |
+| **ZARA2 (`379`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.4209 | 0.9123 | 0.5193 | 1.1159 | **0.2868** | **0.5257** | 0.3516 | 1.000 |
+| **ZARA2 (`379`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.4722 | 2.0425 | 1.6716 | 2.4147 | 0.6263 | 0.6837 | 1.2803 | 1.000 |
 | **UNIV (`1592`)** | `ConstantVelocityPredictor` | Det. (`K=1`) | **0.5624** | **1.2471** | — | — | — | — | — | 1.000 |
-| **UNIV (`1592`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.6688 | 1.4283 | — | — | — | — | — | 1.000 |
-| **UNIV (`1592`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.5947 | 1.2717 | 0.6682 | 1.4332 | **0.3740** | **0.6634** | 0.3927 | 1.000 |
-| **UNIV (`1592`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 0.9950 | 1.7818 | 1.5923 | 2.1126 | 0.9711 | 0.6754 | 1.7525 | 1.000 |
+| **UNIV (`1592`)** | `SocialLSTMPredictor` | Det. (`K=1`) | 0.6661 | 1.4235 | — | — | — | — | — | 1.000 |
+| **UNIV (`1592`)** | `EvacuationMIDPredictor` | Stoch. (`K=20`) | 0.5802 | 1.2595 | 0.6445 | 1.3853 | **0.3857** | **0.7393** | 0.3511 | 1.000 |
+| **UNIV (`1592`)** | `MIDPredictor` *(custom MID-inspired)* | Stoch. (`K=20`) | 1.0941 | 1.8527 | 1.5704 | 2.2390 | 0.9559 | 0.7828 | 1.6230 | 1.000 |
 
 ---
 
@@ -65,10 +66,12 @@
 
 | Model | `K` | Params | Checkpoint Size | ETH Mean / Med / P95 (ms) | HOTEL Mean / Med / P95 (ms) | ZARA1 Mean / Med / P95 (ms) | ZARA2 Mean / Med / P95 (ms) | UNIV Mean / Med / P95 (ms) | Peak Python Mem (KB, 3-sample probe) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `ConstantVelocityPredictor` | 1 | 0 | 0.0 KB | 0.33 / 0.36 / 0.38 | 0.39 / 0.38 / 0.54 | 0.36 / 0.30 / 0.59 | 0.41 / 0.49 / 0.59 | 0.71 / 0.78 / 0.98 | 9.1 – 33.0 |
-| `SocialLSTMPredictor` | 1 | 91,554 | 1,092.7 KB | 8.13 / 7.91 / 10.62 | 9.55 / 8.84 / 14.00 | 11.08 / 10.56 / 15.07 | 14.23 / 13.85 / 18.99 | 18.34 / 17.96 / 24.69 | 36.3 – 102.4 |
-| `EvacuationMIDPredictor` | 20 | 159,320 | 634.4 KB | 40.55 / 40.31 / 43.96 | 40.46 / 40.08 / 45.67 | 72.00 / 60.96 / 101.89 | 83.58 / 82.31 / 98.16 | 93.69 / 92.76 / 107.41 | 119.7 – 328.1 |
-| `MIDPredictor` | 20 | 1,600,898 | 18,866.4 KB | 174.18 / 169.64 / 197.33 | 180.88 / 180.02 / 206.68 | 408.44 / 400.22 / 482.52 | 394.73 / 386.92 / 480.46 | 284.00 / 214.30 / 517.25 | 69.7 – 103.3 |
+| `ConstantVelocityPredictor` | 1 | 0 | 0.0 KB | 0.01 / 0.01 / 0.02 | 0.02 / 0.02 / 0.02 | 0.03 / 0.03 / 0.03 | 0.02 / 0.02 / 0.03 | 0.02 / 0.02 / 0.03 | 1.9 – 5.7 |
+| `SocialLSTMPredictor` | 1 | 91,554 | 1,092.7 KB | 3.70 / 3.52 / 4.42 | 4.52 / 4.35 / 5.87 | 8.19 / 7.98 / 10.27 | 5.92 / 4.69 / 8.13 | 4.17 / 4.07 / 4.89 | 8.0 – 14.8 |
+| `EvacuationMIDPredictor` | 20 | 159,320 | 634.4 KB | 21.89 / 21.09 / 25.29 | 28.63 / 28.24 / 34.27 | 25.24 / 23.57 / 33.20 | 39.80 / 34.53 / 65.43 | 24.06 / 23.28 / 30.36 | 58.1 – 62.7 |
+| `MIDPredictor` | 20 | 1,600,898 | 18,866.4 KB | 127.07 / 122.01 / 149.40 | 191.84 / 173.46 / 285.10 | 172.44 / 158.96 / 219.32 | 129.01 / 126.86 / 142.37 | 128.08 / 126.26 / 142.05 | 60.8 – 63.2 |
+
+*All 9,440 individual timing observations (`40` warm-up + `9,400` timed calls) are persisted in `results/model_benchmark/raw_latency.csv`.*
 
 *Note on latency variance across subsets:* Notice `EvacuationMIDPredictor` (`40.5 ms` on ETH/HOTEL → `72–94 ms` on denser ZARA1/ZARA2/UNIV) and `MIDPredictor` (`174–181 ms` on ETH/HOTEL → `284–408 ms` on ZARA/UNIV) scale with co-present neighbor count in denser scenes.
 
@@ -106,6 +109,8 @@
 | `SocialForceEvacuationBaseline` | **10** | 1.000 (10/10) | 11.5 | 0.8696 | 0 | 0 | 1 | 0.5962 | 0.493 |
 | `SocialForceEvacuationBaseline` | **20** | 1.000 (20/20) | 11.9 | 1.6807 | 0 | 3 | 3 | 0.0000 | 0.437 |
 | `SocialForceEvacuationBaseline` | **32** | 1.000 (32/32) | 13.6 | 2.3529 | 41 | 143 | 42 | 0.0000 | 0.975 |
+
+*Footnote (Table 6): `Colliding Pair-Timesteps` (`sfm.py`) counts active-agent pairs at the end of each step with distance `d < (r_i + r_j) - 1e-3 = 0.599 m`, whereas `Unique Colliding Pairs` counts distinct pairs across all recorded step positions (including agents exiting in that step) with `d < 0.600 m`—explaining why `N=10` records `0` active end-of-step pair-timesteps alongside `1` unique pair (`min_separation = 0.5962 m`). `Throughput` is total-run average (`evacuated_count / clearance_time_s`).*
 
 ---
 

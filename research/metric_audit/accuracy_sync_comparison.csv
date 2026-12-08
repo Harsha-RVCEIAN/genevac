@@ -1,0 +1,51 @@
+subset,window_count,model,metric,previous_v1_value,current_recalculated_value,difference,checkpoint_file,checkpoint_sha256,explanation
+ETH,51,ConstantVelocityPredictor,ade_m,1.016105,1.016105,0.0,NONE,NONE,Exact match
+ETH,51,ConstantVelocityPredictor,fde_m,2.193663,2.193663,0.0,NONE,NONE,Exact match
+ETH,51,SocialLSTMPredictor,ade_m,1.005275,1.004889,-0.000386,eth_social_lstm.pt,ffbaf5a24949aa5a,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,SocialLSTMPredictor,fde_m,2.02297,2.034129,0.011159,eth_social_lstm.pt,ffbaf5a24949aa5a,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,EvacuationMIDPredictor,mean_trajectory_ade_m,1.044578,1.028324,-0.016254,eth_eth_loso_mid.pt,b67e351d7a80c168,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,EvacuationMIDPredictor,mean_of_k_ade_m,1.083044,1.06123,-0.021814,eth_eth_loso_mid.pt,b67e351d7a80c168,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,EvacuationMIDPredictor,oracle_best_of_k_ade_m,0.782824,0.780404,-0.00242,eth_eth_loso_mid.pt,b67e351d7a80c168,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,MIDPredictor,mean_trajectory_ade_m,1.807008,1.794477,-0.012531,eth_mid_core.pt,2f5a6f274db5e204,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,MIDPredictor,mean_of_k_ade_m,2.046668,2.050611,0.003943,eth_mid_core.pt,2f5a6f274db5e204,Updated to match current local checkpoint & deterministic seed=42 protocol
+ETH,51,MIDPredictor,oracle_best_of_k_ade_m,0.920722,0.928418,0.007696,eth_mid_core.pt,2f5a6f274db5e204,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,ConstantVelocityPredictor,ade_m,0.442375,0.442375,0.0,NONE,NONE,Exact match
+HOTEL,145,ConstantVelocityPredictor,fde_m,0.871924,0.871924,0.0,NONE,NONE,Exact match
+HOTEL,145,SocialLSTMPredictor,ade_m,0.905358,0.926267,0.020909,hotel_social_lstm.pt,d9c8017e0d2b3e1a,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,SocialLSTMPredictor,fde_m,2.001342,2.045572,0.04423,hotel_social_lstm.pt,d9c8017e0d2b3e1a,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,EvacuationMIDPredictor,mean_trajectory_ade_m,0.486079,0.47401,-0.012069,hotel_hotel_loso_mid.pt,fc56f2aadf17a5b7,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,EvacuationMIDPredictor,mean_of_k_ade_m,0.577043,0.553441,-0.023602,hotel_hotel_loso_mid.pt,fc56f2aadf17a5b7,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,EvacuationMIDPredictor,oracle_best_of_k_ade_m,0.28971,0.309417,0.019707,hotel_hotel_loso_mid.pt,fc56f2aadf17a5b7,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,MIDPredictor,mean_trajectory_ade_m,1.11863,1.135125,0.016495,hotel_mid_core.pt,2d2c84a9b2a09e6a,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,MIDPredictor,mean_of_k_ade_m,1.465082,1.438772,-0.02631,hotel_mid_core.pt,2d2c84a9b2a09e6a,Updated to match current local checkpoint & deterministic seed=42 protocol
+HOTEL,145,MIDPredictor,oracle_best_of_k_ade_m,0.712424,0.708648,-0.003776,hotel_mid_core.pt,2d2c84a9b2a09e6a,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,ConstantVelocityPredictor,ade_m,0.451113,0.451113,0.0,NONE,NONE,Exact match
+ZARA1,183,ConstantVelocityPredictor,fde_m,0.994526,0.994526,0.0,NONE,NONE,Exact match
+ZARA1,183,SocialLSTMPredictor,ade_m,0.521102,0.483685,-0.037417,zara1_social_lstm.pt,6268a6b90420c309,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,SocialLSTMPredictor,fde_m,1.117011,1.075836,-0.041175,zara1_social_lstm.pt,6268a6b90420c309,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,EvacuationMIDPredictor,mean_trajectory_ade_m,0.465985,0.461214,-0.004771,zara1_zara1_loso_mid.pt,ea9c0667dcbb8c7c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,EvacuationMIDPredictor,mean_of_k_ade_m,0.556308,0.537586,-0.018722,zara1_zara1_loso_mid.pt,ea9c0667dcbb8c7c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,EvacuationMIDPredictor,oracle_best_of_k_ade_m,0.30055,0.290396,-0.010154,zara1_zara1_loso_mid.pt,ea9c0667dcbb8c7c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,MIDPredictor,mean_trajectory_ade_m,1.08959,0.866297,-0.223293,zara1_mid_core.pt,c06d38290069305e,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,MIDPredictor,mean_of_k_ade_m,1.394453,1.169137,-0.225316,zara1_mid_core.pt,c06d38290069305e,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA1,183,MIDPredictor,oracle_best_of_k_ade_m,0.479251,0.455968,-0.023283,zara1_mid_core.pt,c06d38290069305e,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,ConstantVelocityPredictor,ade_m,0.393866,0.393866,0.0,NONE,NONE,Exact match
+ZARA2,379,ConstantVelocityPredictor,fde_m,0.879508,0.879508,0.0,NONE,NONE,Exact match
+ZARA2,379,SocialLSTMPredictor,ade_m,0.43836,0.443591,0.005231,zara2_social_lstm.pt,c73a82e8b77c9fea,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,SocialLSTMPredictor,fde_m,0.972595,0.974457,0.001862,zara2_social_lstm.pt,c73a82e8b77c9fea,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,EvacuationMIDPredictor,mean_trajectory_ade_m,0.442705,0.420919,-0.021786,zara2_zara2_loso_mid.pt,9e724f5fb8caa32c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,EvacuationMIDPredictor,mean_of_k_ade_m,0.546903,0.51928,-0.027623,zara2_zara2_loso_mid.pt,9e724f5fb8caa32c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,EvacuationMIDPredictor,oracle_best_of_k_ade_m,0.293572,0.286786,-0.006786,zara2_zara2_loso_mid.pt,9e724f5fb8caa32c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,MIDPredictor,mean_trajectory_ade_m,1.387189,1.472159,0.08497,zara2_mid_core.pt,92788428c88e8c9c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,MIDPredictor,mean_of_k_ade_m,1.664675,1.671629,0.006954,zara2_mid_core.pt,92788428c88e8c9c,Updated to match current local checkpoint & deterministic seed=42 protocol
+ZARA2,379,MIDPredictor,oracle_best_of_k_ade_m,0.485032,0.62633,0.141298,zara2_mid_core.pt,92788428c88e8c9c,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,ConstantVelocityPredictor,ade_m,0.5624,0.5624,0.0,NONE,NONE,Exact match
+UNIV,1592,ConstantVelocityPredictor,fde_m,1.247084,1.247084,0.0,NONE,NONE,Exact match
+UNIV,1592,SocialLSTMPredictor,ade_m,0.668813,0.666128,-0.002685,univ_social_lstm.pt,1b4ff757dacc0eae,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,SocialLSTMPredictor,fde_m,1.428321,1.423497,-0.004824,univ_social_lstm.pt,1b4ff757dacc0eae,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,EvacuationMIDPredictor,mean_trajectory_ade_m,0.594744,0.580189,-0.014555,univ_univ_loso_mid.pt,228eb7094ff38d3b,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,EvacuationMIDPredictor,mean_of_k_ade_m,0.668151,0.644482,-0.023669,univ_univ_loso_mid.pt,228eb7094ff38d3b,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,EvacuationMIDPredictor,oracle_best_of_k_ade_m,0.373996,0.385683,0.011687,univ_univ_loso_mid.pt,228eb7094ff38d3b,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,MIDPredictor,mean_trajectory_ade_m,0.994954,1.094064,0.09911,univ_mid_core.pt,d3eebf92e0079f28,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,MIDPredictor,mean_of_k_ade_m,1.592263,1.570382,-0.021881,univ_mid_core.pt,d3eebf92e0079f28,Updated to match current local checkpoint & deterministic seed=42 protocol
+UNIV,1592,MIDPredictor,oracle_best_of_k_ade_m,0.97113,0.955896,-0.015234,univ_mid_core.pt,d3eebf92e0079f28,Updated to match current local checkpoint & deterministic seed=42 protocol

@@ -63,6 +63,7 @@ from genevac.environment.generation.factory import (
     load_layout_config_file,
     parse_cli_layout_params,
     parse_layout_family,
+    resolve_building_map_path,
 )
 
 __all__ = [
@@ -78,6 +79,7 @@ __all__ = [
     "load_layout_config_file",
     "generate_layout",
     "list_available_json_maps",
+    "resolve_building_map_path",
     "BaseLayoutGenerator",
     "GenerationResult",
     "GenerationMetadata",

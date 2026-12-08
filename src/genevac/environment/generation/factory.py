@@ -464,6 +464,79 @@ def list_available_json_maps(project_root: Union[str, Path]) -> List[Path]:
     return candidates
 
 
+def resolve_building_map_path(
+    map_path: Union[str, Path],
+    project_root: Union[str, Path],
+    *,
+    cwd: Optional[Union[str, Path]] = None,
+) -> Path:
+    """Resolve an explicit JSON building map path with deterministic rules and rich diagnostics.
+
+    Resolution rules:
+    - If *map_path* is absolute: validate ONLY that exact resolved path (never fall back).
+    - If *map_path* is relative: check in strict order:
+      1. ``(cwd / map_path).resolve()``
+      2. ``(project_root / map_path).resolve()``
+      3. ``(project_root / "pavan-part1-reference" / map_path).resolve()`` (if that directory exists)
+      Never fabricates a file and never substitutes a different filename.
+
+    Raises
+    ------
+    FileNotFoundError
+        With the requested path, every resolved candidate path checked, whether
+        ``pavan-part1-reference`` exists, discovered JSON maps, and suggested
+        procedural layout / launcher commands.
+    """
+    raw = Path(map_path)
+    root = Path(project_root).resolve()
+    work_dir = Path(cwd).resolve() if cwd is not None else Path.cwd().resolve()
+    pavan_ref_dir = (root / "pavan-part1-reference").resolve()
+    pavan_ref_exists = pavan_ref_dir.is_dir()
+
+    candidates: List[Path] = []
+    seen: set[Path] = set()
+
+    def _add_candidate(p: Path) -> None:
+        rp = p.resolve()
+        if rp not in seen:
+            seen.add(rp)
+            candidates.append(rp)
+
+    if raw.is_absolute():
+        _add_candidate(raw)
+    else:
+        _add_candidate(work_dir / raw)
+        _add_candidate(root / raw)
+        if pavan_ref_exists:
+            _add_candidate(pavan_ref_dir / raw)
+
+    for cand in candidates:
+        if cand.is_file():
+            return cand
+
+    discovered = list_available_json_maps(root)
+    cand_lines = "\n".join(f"  - {c}" for c in candidates)
+    if discovered:
+        avail_lines = "\n".join(f"  - {p.resolve()}" for p in discovered)
+    else:
+        avail_lines = "  (none found)"
+
+    msg = (
+        f"Building map not found: {map_path}\n"
+        f"Resolved candidate paths checked:\n{cand_lines}\n"
+        f"Pavan reference directory ({pavan_ref_dir}): "
+        f"{'EXISTS' if pavan_ref_exists else 'MISSING'}\n"
+        f"Available JSON maps discovered:\n{avail_lines}\n"
+        f"Suggested procedural layout or launcher commands:\n"
+        f"  python -m genevac.visualization.integrated_app --launcher --population 50\n"
+        f"  python -m genevac.visualization.integrated_app --layout open_hall --population 50\n"
+        f"  python -m genevac.visualization.integrated_app --layout bottleneck --population 50\n"
+        f"  python -m genevac.visualization.integrated_app --layout corridor_network --population 50\n"
+        f"  python -m genevac.visualization.integrated_app --layout multi_room --population 50"
+    )
+    raise FileNotFoundError(msg)
+
+
 __all__ = [
     "LayoutFamily",
     "ValidatedLayoutOutcome",
@@ -477,4 +550,5 @@ __all__ = [
     "load_layout_config_file",
     "generate_layout",
     "list_available_json_maps",
+    "resolve_building_map_path",
 ]
