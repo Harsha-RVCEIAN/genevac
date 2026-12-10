@@ -1,0 +1,64 @@
+{
+  "artifacts": {
+    "events": "events.jsonl",
+    "trajectories": "trajectories.jsonl"
+  },
+  "evacuation_outcome": {
+    "evacuation_rate_pct": 100.0,
+    "first_evacuation_time_sec": 1.6,
+    "is_full_evacuation": true,
+    "last_evacuation_time_sec": 6.6,
+    "mean_evacuation_time_sec": 4.7875
+  },
+  "execution": {
+    "sim_duration_sec": 6.6,
+    "status": "SUCCESS",
+    "step_count": 66,
+    "termination_detail": "all_terminal",
+    "termination_reason": "COMPLETED",
+    "wall_clock_time_sec": 0.5406
+  },
+  "full_spec_fingerprint": "7bbff6ba3911d8646927b17871cf763d8980466ebb9accd6172a67dcd86d514d",
+  "population_summary": {
+    "active_count": 0,
+    "blocked_count": 0,
+    "evacuated_count": 8,
+    "inactive_count": 0,
+    "initial_count": 8
+  },
+  "run_id": "run_open_hall_c8_e42_p101_7bbff6ba3911d864",
+  "specification": {
+    "dt": 0.1,
+    "env_seed": 42,
+    "full_spec_fingerprint": "7bbff6ba3911d8646927b17871cf763d8980466ebb9accd6172a67dcd86d514d",
+    "layout": {
+      "family": "open_hall",
+      "parameters": {
+        "height": 15.0,
+        "pillar_cols": 2,
+        "pillar_rows": 2,
+        "width": 20.0
+      },
+      "variant_name": "pillar_grid"
+    },
+    "observation_interval": 0.4,
+    "pop_seed": 101,
+    "population": {
+      "clearance_margin": 0.1,
+      "count": 8,
+      "exit_strategy": "nearest_reachable",
+      "id_prefix": "ped_c8_",
+      "inter_agent_buffer": 0.05,
+      "placement_strategy": "uniform_random"
+    },
+    "run_id": "run_open_hall_c8_e42_p101_7bbff6ba3911d864",
+    "scenario_actions": [],
+    "stopping_condition": {
+      "enable_stall_detection": false,
+      "max_duration_sec": 25.0,
+      "max_steps": 250,
+      "stall_displacement_threshold": 0.05,
+      "stall_window_sec": 30.0
+    }
+  }
+}

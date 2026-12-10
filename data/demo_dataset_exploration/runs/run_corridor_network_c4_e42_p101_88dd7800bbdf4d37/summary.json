@@ -1,0 +1,63 @@
+{
+  "artifacts": {
+    "events": "events.jsonl",
+    "trajectories": "trajectories.jsonl"
+  },
+  "evacuation_outcome": {
+    "evacuation_rate_pct": 100.0,
+    "first_evacuation_time_sec": 2.1,
+    "is_full_evacuation": true,
+    "last_evacuation_time_sec": 9.1,
+    "mean_evacuation_time_sec": 6.425
+  },
+  "execution": {
+    "sim_duration_sec": 9.1,
+    "status": "SUCCESS",
+    "step_count": 91,
+    "termination_detail": "all_terminal",
+    "termination_reason": "COMPLETED",
+    "wall_clock_time_sec": 0.0893
+  },
+  "full_spec_fingerprint": "88dd7800bbdf4d37c645cc6fc2ebd26980c92c0c0e91dc80c5d5fb3c262a5dd8",
+  "population_summary": {
+    "active_count": 0,
+    "blocked_count": 0,
+    "evacuated_count": 4,
+    "inactive_count": 0,
+    "initial_count": 4
+  },
+  "run_id": "run_corridor_network_c4_e42_p101_88dd7800bbdf4d37",
+  "specification": {
+    "dt": 0.1,
+    "env_seed": 42,
+    "full_spec_fingerprint": "88dd7800bbdf4d37c645cc6fc2ebd26980c92c0c0e91dc80c5d5fb3c262a5dd8",
+    "layout": {
+      "family": "corridor_network",
+      "parameters": {
+        "junction_type": "T_JUNCTION",
+        "spine_length": 24.0,
+        "spine_width": 3.0
+      },
+      "variant_name": "t_junction"
+    },
+    "observation_interval": 0.4,
+    "pop_seed": 101,
+    "population": {
+      "clearance_margin": 0.1,
+      "count": 4,
+      "exit_strategy": "nearest_reachable",
+      "id_prefix": "ped_c4_",
+      "inter_agent_buffer": 0.05,
+      "placement_strategy": "uniform_random"
+    },
+    "run_id": "run_corridor_network_c4_e42_p101_88dd7800bbdf4d37",
+    "scenario_actions": [],
+    "stopping_condition": {
+      "enable_stall_detection": false,
+      "max_duration_sec": 25.0,
+      "max_steps": 250,
+      "stall_displacement_threshold": 0.05,
+      "stall_window_sec": 30.0
+    }
+  }
+}

@@ -1,0 +1,538 @@
+{
+  "schema_version": "1.0",
+  "id": "editor_blank",
+  "width": 60.0,
+  "height": 45.0,
+  "walkable_areas": [
+    {
+      "id": "room_1",
+      "bounds": {
+        "x": 0.0,
+        "y": 8.0,
+        "width": 8.0,
+        "height": 6.0
+      },
+      "connected_area_ids": [
+        "corridor_1"
+      ],
+      "area_type": "room"
+    },
+    {
+      "id": "corridor_1",
+      "bounds": {
+        "x": 8.0,
+        "y": 9.5,
+        "width": 6.0,
+        "height": 3.0
+      },
+      "connected_area_ids": [
+        "room_1"
+      ],
+      "area_type": "corridor"
+    }
+  ],
+  "doorways": [
+    {
+      "id": "door_1",
+      "connected_area_ids": [
+        "room_1",
+        "corridor_1"
+      ],
+      "segment": {
+        "start": {
+          "x": 8.0,
+          "y": 10.3
+        },
+        "end": {
+          "x": 8.0,
+          "y": 11.7
+        }
+      },
+      "width": 1.4
+    }
+  ],
+  "exits": [
+    {
+      "id": "exit_1",
+      "segment": {
+        "start": {
+          "x": 0.0,
+          "y": 10.0
+        },
+        "end": {
+          "x": 0.0,
+          "y": 12.0
+        }
+      },
+      "width": 2.0,
+      "boundary": "left",
+      "connected_area_id": "room_1",
+      "is_open": true
+    }
+  ],
+  "walls": [
+    {
+      "id": "wall_auto_1",
+      "start": {
+        "x": 0.0,
+        "y": 8.0
+      },
+      "end": {
+        "x": 8.0,
+        "y": 8.0
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_auto_2",
+      "start": {
+        "x": 0.0,
+        "y": 14.0
+      },
+      "end": {
+        "x": 8.0,
+        "y": 14.0
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_auto_3_a_1",
+      "start": {
+        "x": 0.0,
+        "y": 8.0
+      },
+      "end": {
+        "x": 0.0,
+        "y": 10.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_split_1",
+      "start": {
+        "x": 0.0,
+        "y": 12.0
+      },
+      "end": {
+        "x": 0.0,
+        "y": 14.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_auto_4",
+      "start": {
+        "x": 8.0,
+        "y": 8.0
+      },
+      "end": {
+        "x": 8.0,
+        "y": 9.5
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_auto_5",
+      "start": {
+        "x": 8.0,
+        "y": 12.5
+      },
+      "end": {
+        "x": 8.0,
+        "y": 14.0
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_auto_6",
+      "start": {
+        "x": 8.0,
+        "y": 9.5
+      },
+      "end": {
+        "x": 14.0,
+        "y": 9.5
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_auto_7",
+      "start": {
+        "x": 8.0,
+        "y": 12.5
+      },
+      "end": {
+        "x": 14.0,
+        "y": 12.5
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_auto_8",
+      "start": {
+        "x": 14.0,
+        "y": 9.5
+      },
+      "end": {
+        "x": 14.0,
+        "y": 12.5
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "positive"
+    }
+  ],
+  "obstacles": [],
+  "spawn_regions": [],
+  "metadata": {},
+  "editor_settings": {
+    "auto_walls_enabled": true
+  },
+  "staged_groups": [
+    {
+      "group_id": "group_1",
+      "name": "MultiRoom",
+      "width": 14.0,
+      "height": 9.0,
+      "top_left": {
+        "x": 23.0,
+        "y": 10.5
+      },
+      "status": "Pending Connection",
+      "source_kind": "layout",
+      "is_structural_group": true,
+      "walkable_areas": [
+        {
+          "id": "corridor_main",
+          "bounds": {
+            "x": 0.0,
+            "y": 6.0,
+            "width": 14.0,
+            "height": 3.0
+          },
+          "connected_area_ids": [
+            "room_2",
+            "room_3"
+          ],
+          "area_type": "corridor"
+        },
+        {
+          "id": "room_2",
+          "bounds": {
+            "x": 0.0,
+            "y": 0.0,
+            "width": 7.0,
+            "height": 6.0
+          },
+          "connected_area_ids": [
+            "corridor_main"
+          ],
+          "area_type": "room"
+        },
+        {
+          "id": "room_3",
+          "bounds": {
+            "x": 7.0,
+            "y": 0.0,
+            "width": 7.0,
+            "height": 6.0
+          },
+          "connected_area_ids": [
+            "corridor_main"
+          ],
+          "area_type": "room"
+        }
+      ],
+      "walls": [
+        {
+          "id": "wall_int_div_1",
+          "start": {
+            "x": 7.0,
+            "y": 0.0
+          },
+          "end": {
+            "x": 7.0,
+            "y": 6.0
+          },
+          "thickness": 0.2,
+          "wall_type": "interior",
+          "alignment": "center"
+        },
+        {
+          "id": "wall_int_corr_n_0",
+          "start": {
+            "x": 0.0,
+            "y": 6.0
+          },
+          "end": {
+            "x": 2.75,
+            "y": 6.0
+          },
+          "thickness": 0.2,
+          "wall_type": "interior",
+          "alignment": "center"
+        },
+        {
+          "id": "wall_int_corr_n_1",
+          "start": {
+            "x": 4.25,
+            "y": 6.0
+          },
+          "end": {
+            "x": 9.75,
+            "y": 6.0
+          },
+          "thickness": 0.2,
+          "wall_type": "interior",
+          "alignment": "center"
+        },
+        {
+          "id": "wall_int_corr_n_2",
+          "start": {
+            "x": 11.25,
+            "y": 6.0
+          },
+          "end": {
+            "x": 14.0,
+            "y": 6.0
+          },
+          "thickness": 0.2,
+          "wall_type": "interior",
+          "alignment": "center"
+        },
+        {
+          "id": "wall_ext_top_0",
+          "start": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "end": {
+            "x": 14.0,
+            "y": 0.0
+          },
+          "thickness": 0.2,
+          "wall_type": "exterior",
+          "alignment": "positive"
+        },
+        {
+          "id": "wall_ext_bottom_1",
+          "start": {
+            "x": 0.0,
+            "y": 9.0
+          },
+          "end": {
+            "x": 14.0,
+            "y": 9.0
+          },
+          "thickness": 0.2,
+          "wall_type": "exterior",
+          "alignment": "negative"
+        },
+        {
+          "id": "wall_ext_left_2",
+          "start": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "end": {
+            "x": 0.0,
+            "y": 6.5
+          },
+          "thickness": 0.2,
+          "wall_type": "exterior",
+          "alignment": "positive"
+        },
+        {
+          "id": "wall_ext_left_3",
+          "start": {
+            "x": 0.0,
+            "y": 8.5
+          },
+          "end": {
+            "x": 0.0,
+            "y": 9.0
+          },
+          "thickness": 0.2,
+          "wall_type": "exterior",
+          "alignment": "positive"
+        },
+        {
+          "id": "wall_ext_right_4",
+          "start": {
+            "x": 14.0,
+            "y": 0.0
+          },
+          "end": {
+            "x": 14.0,
+            "y": 6.5
+          },
+          "thickness": 0.2,
+          "wall_type": "exterior",
+          "alignment": "negative"
+        },
+        {
+          "id": "wall_ext_right_5",
+          "start": {
+            "x": 14.0,
+            "y": 8.5
+          },
+          "end": {
+            "x": 14.0,
+            "y": 9.0
+          },
+          "thickness": 0.2,
+          "wall_type": "exterior",
+          "alignment": "negative"
+        }
+      ],
+      "obstacles": [],
+      "exits": [
+        {
+          "id": "exit_left",
+          "segment": {
+            "start": {
+              "x": 0.0,
+              "y": 6.5
+            },
+            "end": {
+              "x": 0.0,
+              "y": 8.5
+            }
+          },
+          "width": 2.0,
+          "boundary": "left",
+          "connected_area_id": "corridor_main",
+          "is_open": true
+        },
+        {
+          "id": "exit_right",
+          "segment": {
+            "start": {
+              "x": 14.0,
+              "y": 6.5
+            },
+            "end": {
+              "x": 14.0,
+              "y": 8.5
+            }
+          },
+          "width": 2.0,
+          "boundary": "right",
+          "connected_area_id": "corridor_main",
+          "is_open": true
+        }
+      ],
+      "doorways": [
+        {
+          "id": "door_room_1",
+          "connected_area_ids": [
+            "room_2",
+            "corridor_main"
+          ],
+          "segment": {
+            "start": {
+              "x": 2.75,
+              "y": 6.0
+            },
+            "end": {
+              "x": 4.25,
+              "y": 6.0
+            }
+          },
+          "width": 1.5
+        },
+        {
+          "id": "door_room_2",
+          "connected_area_ids": [
+            "room_3",
+            "corridor_main"
+          ],
+          "segment": {
+            "start": {
+              "x": 9.75,
+              "y": 6.0
+            },
+            "end": {
+              "x": 11.25,
+              "y": 6.0
+            }
+          },
+          "width": 1.5
+        }
+      ],
+      "spawn_regions": [
+        {
+          "id": "spawn_room_1",
+          "bounds": {
+            "x": 0.5,
+            "y": 0.5,
+            "width": 6.0,
+            "height": 5.0
+          },
+          "walkable_area_id": "room_2",
+          "weight": 1.0
+        },
+        {
+          "id": "spawn_room_2",
+          "bounds": {
+            "x": 7.5,
+            "y": 0.5,
+            "width": 6.0,
+            "height": 5.0
+          },
+          "walkable_area_id": "room_3",
+          "weight": 1.0
+        }
+      ],
+      "metadata": {
+        "family_name": "MultiRoom",
+        "generator_version": "1.0.0",
+        "seed": 42,
+        "parameters": {
+          "num_rooms": 2,
+          "room_width": 7.0,
+          "room_height": 6.0,
+          "corridor_width": 3.0,
+          "arrangement": "single_sided",
+          "door_width": 1.5,
+          "door_offset": 0.0,
+          "exit_width": 2.0,
+          "exit_boundaries": [
+            "left",
+            "right"
+          ],
+          "wall_thickness": 0.2,
+          "create_spawn_regions": true
+        },
+        "room_count": 3,
+        "obstacle_count": 0,
+        "exit_count": 2,
+        "total_walkable_area": 126.0,
+        "complexity_score": 0.2594,
+        "complexity_factors": {
+          "compartmentalization": 0.2,
+          "topological_density": 0.4444,
+          "obstacle_density": 0.0,
+          "bottleneck_severity": 0.4167,
+          "exit_distribution": 0.1
+        }
+      }
+    }
+  ]
+}

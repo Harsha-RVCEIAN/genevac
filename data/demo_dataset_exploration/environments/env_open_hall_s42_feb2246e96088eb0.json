@@ -1,0 +1,186 @@
+{
+  "building": {
+    "doorways": [],
+    "exits": [
+      {
+        "boundary": "left",
+        "connected_area_id": "hall_main",
+        "id": "exit_left",
+        "is_open": true,
+        "segment": {
+          "end": {
+            "x": 0.0,
+            "y": 8.75
+          },
+          "start": {
+            "x": 0.0,
+            "y": 6.25
+          }
+        },
+        "width": 2.5
+      },
+      {
+        "boundary": "right",
+        "connected_area_id": "hall_main",
+        "id": "exit_right",
+        "is_open": true,
+        "segment": {
+          "end": {
+            "x": 20.0,
+            "y": 8.75
+          },
+          "start": {
+            "x": 20.0,
+            "y": 6.25
+          }
+        },
+        "width": 2.5
+      }
+    ],
+    "height": 15.0,
+    "id": "bldg_open_hall_pillar_grid_s42",
+    "obstacles": [
+      {
+        "bounds": {
+          "height": 1.5,
+          "width": 1.5,
+          "x": 5.889426798457884,
+          "y": 4.025010755222667
+        },
+        "id": "pillar_0"
+      },
+      {
+        "bounds": {
+          "height": 1.5,
+          "width": 1.5,
+          "x": 12.52502931836912,
+          "y": 4.223210738148823
+        },
+        "id": "pillar_1"
+      },
+      {
+        "bounds": {
+          "height": 1.5,
+          "width": 1.5,
+          "x": 5.986471214164013,
+          "y": 9.176699487422912
+        },
+        "id": "pillar_2"
+      },
+      {
+        "bounds": {
+          "height": 1.5,
+          "width": 1.5,
+          "x": 13.142179567704845,
+          "y": 8.586938832629416
+        },
+        "id": "pillar_3"
+      }
+    ],
+    "schema_version": "1.0",
+    "walkable_areas": [
+      {
+        "area_type": "room",
+        "bounds": {
+          "height": 15.0,
+          "width": 20.0,
+          "x": 0.0,
+          "y": 0.0
+        },
+        "connected_area_ids": [],
+        "id": "hall_main"
+      }
+    ],
+    "walls": [
+      {
+        "alignment": "positive",
+        "end": {
+          "x": 20.0,
+          "y": 0.0
+        },
+        "id": "wall_ext_top_0",
+        "start": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "negative",
+        "end": {
+          "x": 20.0,
+          "y": 15.0
+        },
+        "id": "wall_ext_bottom_1",
+        "start": {
+          "x": 0.0,
+          "y": 15.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "positive",
+        "end": {
+          "x": 0.0,
+          "y": 6.25
+        },
+        "id": "wall_ext_left_2",
+        "start": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "positive",
+        "end": {
+          "x": 0.0,
+          "y": 15.0
+        },
+        "id": "wall_ext_left_3",
+        "start": {
+          "x": 0.0,
+          "y": 8.75
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "negative",
+        "end": {
+          "x": 20.0,
+          "y": 6.25
+        },
+        "id": "wall_ext_right_4",
+        "start": {
+          "x": 20.0,
+          "y": 0.0
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      },
+      {
+        "alignment": "negative",
+        "end": {
+          "x": 20.0,
+          "y": 15.0
+        },
+        "id": "wall_ext_right_5",
+        "start": {
+          "x": 20.0,
+          "y": 8.75
+        },
+        "thickness": 0.2,
+        "wall_type": "exterior"
+      }
+    ],
+    "width": 20.0
+  },
+  "env_id": "env_open_hall_s42_feb2246e96088eb0",
+  "env_seed": 42,
+  "fingerprint": "feb2246e96088eb03ab1117b284cad9120bea23996c4226b5865217444489ef5",
+  "layout_family": "open_hall"
+}
