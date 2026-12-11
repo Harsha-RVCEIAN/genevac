@@ -73,7 +73,7 @@
 
 *All 9,440 individual timing observations (`40` warm-up + `9,400` timed calls) are persisted in `results/model_benchmark/raw_latency.csv`.*
 
-*Note on latency variance across subsets:* Notice `EvacuationMIDPredictor` (`40.5 ms` on ETH/HOTEL → `72–94 ms` on denser ZARA1/ZARA2/UNIV) and `MIDPredictor` (`174–181 ms` on ETH/HOTEL → `284–408 ms` on ZARA/UNIV) scale with co-present neighbor count in denser scenes.
+*Note on latency variance across subsets:* Under the documented Intel 22-core CPU environment (`batch_size = 1`, `2` warm-up calls excluded), mean latency scales modestly with scene density: `EvacuationMIDPredictor` ranges from `21.89 ms` on ETH to `24.06–39.80 ms` on UNIV/ZARA1/HOTEL/ZARA2, while `MIDPredictor` ranges from `127.07 ms` on ETH to `128.08–191.84 ms` across UNIV/ZARA2/ZARA1/HOTEL. These are CPU single-sample measurements and are not universal hardware-independent numbers.
 
 ### Integrated Application Population Scalability (`SimulationEngine` Only, `building_main`, `40` steps = `4.0 s`)
 
@@ -118,9 +118,9 @@
 
 | Evaluation Dimension | 1st | 2nd | 3rd | 4th | Basis |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Non-Oracle Trajectory Accuracy (ETH/UCY)** | **`ConstantVelocityPredictor`** | `EvacuationMIDPredictor` (Mean-Traj) | `SocialLSTMPredictor` | `MIDPredictor` (Mean-Traj) | CV leads 4/5 subsets (`HOTEL`, `ZARA1`, `ZARA2`, `UNIV`); Social-LSTM marginally leads `ETH` (`1.0053` vs `1.0161 m`). |
+| **Non-Oracle Trajectory Accuracy (ETH/UCY)** | **`ConstantVelocityPredictor`** | `EvacuationMIDPredictor` (Mean-Traj) | `SocialLSTMPredictor` | `MIDPredictor` (Mean-Traj) | CV leads 4/5 subsets (`HOTEL`, `ZARA1`, `ZARA2`, `UNIV`; 2,350 total windows); Social-LSTM marginally leads `ETH` (51 windows: `1.0049` vs `1.0161 m` CV, `1.0283 m` EvacMID). |
 | **Multimodal Trajectory Generation** | **`EvacuationMIDPredictor`** | `MIDPredictor` | *(Det. only)* `SocialLSTMPredictor` | *(Det. only)* `ConstantVelocityPredictor` | Both MID models generate `K=20` diverse futures (`0` failures); `EvacuationMIDPredictor` achieves substantially better `mean-of-K` and `oracle Best-of-K` ADE on all 5 subsets. |
-| **Inference Speed (CPU)** | **`ConstantVelocityPredictor`** (`0.33–0.71 ms`) | `SocialLSTMPredictor` (`8.1–18.3 ms`) | `EvacuationMIDPredictor` (`40.5–93.7 ms`) | `MIDPredictor` (`174–408 ms`) | Per-sample mean latency after 2 warm-up calls. |
+| **Inference Speed (CPU)** | **`ConstantVelocityPredictor`** (`0.0146–0.0302 ms`) | `SocialLSTMPredictor` (`3.7020–8.1876 ms`) | `EvacuationMIDPredictor` (`21.8880–39.7960 ms`) | `MIDPredictor` (`127.0739–191.8407 ms`) | Per-sample mean CPU latency (`batch_size = 1`, 2 warm-up calls excluded, `raw_latency.csv`). |
 | **Social Interaction Modelling** | **`EvacuationMIDPredictor`** | `SocialLSTMPredictor` | `MIDPredictor` | `ConstantVelocityPredictor` (None) | Explicit CPA/TTC/front-cone/density conditioning (`0/2,350` failures post-fix) + closest non-oracle accuracy among learned models. |
 | **Evacuation Integration Readiness** | **`EvacuationMIDPredictor` + `CollisionAvoidanceSafetyLayer`** | `ConstantVelocityPredictor` | `MIDPredictor` | `TrajectronPredictor` / `LayoutConditionedMIDPredictor` (untrained/blocked) | Only stochastic model with native `EnvironmentMap` / `MIDSimulationBridge` / `IntegratedSimulationApp` integration and `634 KB` checkpoints. |
 | **Evacuation Physics Simulation (Separate Category)** | **`SocialForceEvacuationBaseline`** & Part 1 `SimulationEngine` | — | — | — | SFM completes 100% of `N=4..32` runs in `< 1 s` with realistic density/congestion scaling (not a neural predictor). |
@@ -129,13 +129,13 @@
 
 ## 8. Answers to the 8 Research Questions & Final Verdict
 
-1. **Most accurate non-oracle predictor:** `ConstantVelocityPredictor` (best on 4/5 subsets: HOTEL, ZARA1, ZARA2, UNIV); `SocialLSTMPredictor` marginally leads on ETH (`1.0053` vs `1.0161 m`). **MID does NOT outperform CV on ordinary non-oracle accuracy** under current lightweight CPU training.
-2. **Best learned predictor on this protocol:** `EvacuationMIDPredictor` (closest non-oracle `mean_trajectory` ADE to CV on 4/5 subsets, `0/2,350` failures, `~4x` faster than `MIDPredictor`).
+1. **Most accurate non-oracle predictor:** `ConstantVelocityPredictor` (best on 4/5 subsets: HOTEL, ZARA1, ZARA2, UNIV across `2,350` windows); `SocialLSTMPredictor` marginally leads on ETH (`51` windows: `1.0049` vs `1.0161 m` CV and `1.0283 m` EvacMID Mean-Trajectory). **MID does NOT outperform CV on ordinary non-oracle accuracy** under current lightweight CPU training.
+2. **Best learned predictor on this protocol:** `EvacuationMIDPredictor` (closest non-oracle `mean_trajectory` ADE to CV on 4/5 subsets, `0/2,350` failures, `~4.8x–6.7x` faster than `MIDPredictor` on mean CPU latency except ZARA2 `3.2x`).
 3. **Best stochastic predictor:** `EvacuationMIDPredictor` (beats `MIDPredictor` on `mean_of_k` ADE/FDE across all 5 subsets and `oracle_best_of_k` ADE across all 5 subsets, with `~30x` smaller checkpoint).
-4. **Fastest predictor:** `ConstantVelocityPredictor` (`0.33–0.71 ms/sample` CPU).
+4. **Fastest predictor:** `ConstantVelocityPredictor` (`0.0146–0.0302 ms/sample` mean CPU latency, `batch_size = 1`).
 5. **Most suitable for integrated GenEvac-Sentinel application:** `EvacuationMIDPredictor` paired with `CollisionAvoidanceSafetyLayer` (read-only safety post-processing) and `ConstantVelocityPredictor` as the fast deterministic reference.
 6. **Does the safety layer improve safety & at what accuracy cost?** Yes—eliminates 100% of wall and boundary violations (`96 → 0` wall trajectories across `N=4, 8, 16`) with `0.04–0.21 m` mean displacement and `51–105 ms/agent` CPU latency, while slightly reducing simulator-relative ADE/FDE (not a real-world accuracy claim).
 7. **SFM as an evacuation simulator:** Fast (`0.09–0.98 s`), 100% completion across `N=4..32`, realistic monotonic clearance/congestion scaling; shows physical overlap (`143` pair-timesteps across `42` unique pairs) and `41` wall violations at high density `N=32`.
-8. **Previous claims reproduced:** Confirmed CV leads 4/5 subsets, Social-LSTM marginally leads ETH, `EvacuationMIDPredictor` achieves `0/2,350` failures post-fix, and `EvacuationMIDPredictor` (`40.5–93.7 ms`) is `~4x` faster than `MIDPredictor` (`174–408 ms`).
+8. **Previous claims reproduced:** Confirmed CV leads 4/5 subsets, Social-LSTM marginally leads ETH (`1.0049` vs `1.0161 m`), `EvacuationMIDPredictor` achieves `0/2,350` failures post-fix, and `EvacuationMIDPredictor` (`21.89–39.80 ms` mean CPU) is substantially faster than `MIDPredictor` (`127.07–191.84 ms` mean CPU).
 
 **Final Verdict:** **`MODEL_BENCHMARK_PARTIALLY_VERIFIED`** (all 4 available predictors, safety layer, SFM, and scalability verified live with `0` failures; `TrajectronPredictor`, `LayoutConditionedMIDPredictor`, and `SDD` remain `NOT EVALUATED` due to missing external repo/checkpoints/homographies).

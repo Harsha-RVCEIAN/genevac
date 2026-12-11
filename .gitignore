@@ -57,9 +57,17 @@ Thumbs.db
 *.avi
 *.mov
 
-# Generated Binary Figures, Previews & Compiled PDFs (reproducible locally)
+# Generated Binary Figures, Previews & Compiled PDFs (allow final benchmark paper + its 7 figures)
 results/procedural_layout_previews/
-results/model_benchmark/figures/
+results/model_benchmark/figures/*
+!results/model_benchmark/figures/fig1_eth_ucy_non_oracle_accuracy.png
+!results/model_benchmark/figures/fig2_stochastic_non_oracle_vs_oracle.png
+!results/model_benchmark/figures/fig2c_sample_diversity.png
+!results/model_benchmark/figures/fig3_latency_and_pareto.png
+!results/model_benchmark/figures/fig3c_engine_scalability.png
+!results/model_benchmark/figures/fig4_safety_layer_comparison.png
+!results/model_benchmark/figures/fig6_sfm_and_ersi_robustness.png
 docs/reports/*.pdf
+!docs/reports/GENEVAC_SENTINEL_MODULE_B_BENCHMARK_PAPER.pdf
 
 

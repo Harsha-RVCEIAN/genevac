@@ -41,19 +41,20 @@
 
 ---
 
-## 3. Discrepancy & Missing Evidence Summary
+## 3. Discrepancy & Verification Status Summary
 
-| ID | Artifact / Location | Issue | Severity | Recommended Action |
+| ID | Artifact / Location | Status / Finding | Severity | Notes |
 | :--- | :--- | :--- | :---: | :--- |
-| `PC11` | `MODULE_B_MODEL_BENCHMARK_REPORT.md` Table 6 (`N=10`) | `colliding_pair_timesteps=0` vs `unique_colliding_pairs=1` due to `still_active` (`d<0.599m`) vs all-recorded (`d<0.600m`) | Minor | Add footnote in Table 6 / PDF explaining the two counting scopes |
-| `D_ETH` | `results/model_benchmark/model_accuracy.csv` (ETH) | `0.0004–0.0163 m` ADE drift vs live re-run on current local `.pt` checkpoints | Minor | Re-run benchmark script before camera-ready PDF if checkpoint provenance changed |
-| `GAP_LAT` | `results/model_benchmark/model_latency.csv` | Raw per-call timing arrays not persisted to disk; `P95` cannot be recalculated from raw samples without re-running | Moderate | Persist raw per-call timing array JSON/CSV in next benchmark run |
-| `GAP_EXT` | `TrajectronPredictor`, `LayoutConditionedMIDPredictor`, `SDD` | External repo/checkpoints/homographies unavailable | Expected Blocker | Keep marked `NOT EVALUATED` |
+| `PC11` | `MODULE_B_MODEL_BENCHMARK_REPORT.md` Table 6 (`N=10`) & PDF Page 7 | **Documented (Footnote Present):** `colliding_pair_timesteps=0` (`sfm.py` active agents at step end, `d < 0.599 m`) vs `unique_colliding_pairs=1` (all recorded step positions including exiting agents, `d < 0.600 m`) | Minor (Resolved) | Footnote added to Table 6 in both Markdown and PDF |
+| `D_ETH` | `results/model_benchmark/model_accuracy.csv` | **Resolved:** Synchronized all `2,350` windows (`ETH=51, HOTEL=145, ZARA1=183, ZARA2=379, UNIV=1,592`) with current `.pt` checkpoints; SHA-256 hashes & v1 archive preserved | Resolved | `18/18` ETH recalculation checks `EXACT_MATCH` |
+| `GAP_LAT` | `results/model_benchmark/raw_latency.csv` | **Resolved:** `9,440` raw per-call timing observations (`40` warm-up + `9,400` timed) persisted; `60/60` `mean`/`median`/`p95` checks match `model_latency.csv` | Resolved | `M12` and `M13` upgraded to `VERIFIED` |
+| `GAP_EXT` | `TrajectronPredictor`, `LayoutConditionedMIDPredictor`, `SDD` | External repo (`GENEVAC_TRAJECTRON_REPO`), trained weights, or verified homographies unavailable | Expected Blocker | Explicitly marked `NOT EVALUATED` |
 
 ---
 
-## 4. Next Steps for Publication Readiness
+## 4. Remaining Publication Limitations & Ongoing Guardrails
 
-1. Add a 1-sentence footnote to Table 6 explaining `colliding_pair_timesteps` (active agents at step end, `d < 0.599 m`) vs. `unique_colliding_pairs` (all step positions, `d < 0.600 m`).
-2. Re-run the full ETH/UCY benchmark once with raw per-sample timing logs saved so `P95` latency and current `.pt` checkpoints have 100% end-to-end raw-to-paper traceability.
-3. Keep ERSI explicitly labeled **Provisional / Uncalibrated** and `Trajectron++` / `LayoutConditionedMID` / `SDD` explicitly labeled **Not Evaluated**.
+1. Keep `M16` (`SimulationEngine` wall-clock scalability), `M28` (SFM pairwise collision `N=10` threshold/scope note), and `M30` (`ERSI`) transparently marked **`PARTIALLY_VERIFIED`**.
+2. Keep **ERSI** explicitly labeled **Provisional / Uncalibrated** (`0.2` equal weights, `10.0 m` clear-air visibility reference, no smoke-dispersion physics, no empirical safety calibration).
+3. Keep **`TrajectronPredictor`**, **`LayoutConditionedMIDPredictor`**, and **`SDD`** explicitly marked **`NOT EVALUATED`** (never scored as `0.0` or ranked against evaluated models).
+4. Keep **Safety Layer** simulator-relative ADE/FDE changes explicitly labeled `simulator_relative_not_real_world` (not real-world forecasting accuracy).
