@@ -2951,7 +2951,120 @@ class IntegratedSimulationApp:
         self._render_adopted_route_layer(surface, selected_ped, target_id)
         self._render_safety_avoidance_overlay(surface, selected_ped, target_id)
         self._render_social_interaction_overlay(surface, selected_ped, target_id, mid_result)
+        self._render_companion_trails(surface, target_id, snapshot)
         self._render_actual_movement_layer(surface, selected_ped, target_id)
+
+    COMPANION_TRAIL_COUNT = 3
+    COMPANION_TRAIL_COLORS = [
+        (244, 114, 182),  # pink
+        (52, 211, 153),   # green
+        (251, 146, 60),   # orange
+        (167, 139, 250),  # violet
+        (45, 212, 191),   # teal
+    ]
+
+    def _render_companion_trails(
+        self, surface: pygame.Surface, target_id: str, snapshot: Optional[h_contract.TrajectorySnapshot] = None
+    ) -> None:
+        """Lightweight movement trail + heading arrow for a few non-selected active pedestrians.
+
+        Heavy MID/safety layers stay selected-agent-only; this only reuses the already
+        recorded actual traversed paths, so it adds no prediction cost.
+        """
+        others = sorted(
+            (p for p in self.engine.registry.all()
+             if p.id != target_id and str(getattr(p.status, "value", p.status)).lower().endswith("active")),
+            key=lambda p: (len(p.id), p.id),
+        )[: self.COMPANION_TRAIL_COUNT]
+        drawn_ids: List[str] = []
+        cand_ids: List[str] = []
+        for idx, ped in enumerate(others):
+            col = self.COMPANION_TRAIL_COLORS[idx % len(self.COMPANION_TRAIL_COLORS)]
+            pts: List[Tuple[int, int]] = []
+            for pt in self.actual_traversed_paths.get(ped.id, []):
+                sp = self._safe_screen_point((pt[2], pt[3]))
+                if sp is not None:
+                    pts.append(sp)
+            if len(pts) >= 2:
+                pygame.draw.lines(surface, (15, 23, 42), False, pts, width=5)
+                pygame.draw.lines(surface, col, False, pts, width=3)
+                pygame.draw.circle(surface, col, pts[0], 3)
+            if not self._is_finite_xy(ped.position.x, ped.position.y):
+                continue
+            head = self._safe_screen_point((ped.position.x, ped.position.y))
+            if head is None:
+                continue
+            vx = float(getattr(ped.velocity, "vx", getattr(ped.velocity, "x", 0.0)))
+            vy = float(getattr(ped.velocity, "vy", getattr(ped.velocity, "y", 0.0)))
+            tip = self._safe_screen_point((ped.position.x + vx * 1.5, ped.position.y + vy * 1.5))
+            if tip is not None and math.hypot(tip[0] - head[0], tip[1] - head[1]) >= 4:
+                pygame.draw.line(surface, (15, 23, 42), head, tip, width=5)
+                pygame.draw.line(surface, col, head, tip, width=3)
+                ang = math.atan2(tip[1] - head[1], tip[0] - head[0])
+                for da in (2.6, -2.6):
+                    wing = (tip[0] + 9 * math.cos(ang + da), tip[1] + 9 * math.sin(ang + da))
+                    pygame.draw.line(surface, col, tip, wing, width=3)
+            r_px = max(4, int(round(self.viewport.world_to_screen_dim(float(ped.radius)))))
+            pygame.draw.circle(surface, col, head, r_px + 2, width=2)
+            if self.show_layer_labels:
+                self._draw_label_pill(surface, ped.id, (head[0] + r_px + 10, head[1] - r_px - 8),
+                                      col, border_color=col, anchor=head)
+            if self.show_mid_predictions and snapshot is not None:
+                if self._render_companion_candidates(surface, ped.id, snapshot, col):
+                    cand_ids.append(ped.id)
+            drawn_ids.append(ped.id)
+        self.latest_layer_states["companion_trails"] = {
+            "rendered": bool(drawn_ids),
+            "pedestrian_ids": drawn_ids,
+            "candidate_pedestrian_ids": cand_ids,
+        }
+
+    def _render_companion_candidates(
+        self,
+        surface: pygame.Surface,
+        ped_id: str,
+        snapshot: h_contract.TrajectorySnapshot,
+        col: Tuple[int, int, int],
+    ) -> bool:
+        """Draw all K stochastic MID candidate paths for a non-selected pedestrian (display only).
+
+        Because obstacles split a pedestrian's options (left/right of a block), the K samples
+        show the alternative routes the model considers. The selected agent's cache is preserved.
+        """
+        hist = self._prepare_clean_observation_history(snapshot, ped_id)
+        if len(hist) < 2:
+            return False
+        latest = hist[-1]
+        anchor_snap = h_contract.TrajectorySnapshot(
+            current_step=int(latest.step_index),
+            current_timestamp=float(latest.timestamp),
+            timestep=snapshot.timestep,
+            trajectories=snapshot.trajectories,
+        )
+        saved_key, saved_result = self._cached_mid_key, self._cached_mid_result
+        try:
+            mid = self._get_or_compute_mid_prediction(anchor_snap, ped_id, int(latest.step_index))
+        finally:
+            self._cached_mid_key, self._cached_mid_result = saved_key, saved_result
+        anchor = self._safe_screen_point((latest.x, latest.y))
+        if not mid or not mid.samples or anchor is None:
+            return False
+        overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
+        drawn = False
+        for sample in mid.samples:
+            pts = [anchor]
+            for p in sample.predictions:
+                sp = self._safe_screen_point((p.x, p.y))
+                if sp is not None:
+                    pts.append(sp)
+            if len(pts) < 2:
+                continue
+            pygame.draw.lines(overlay, (*col, 120), False, pts, width=2)
+            pygame.draw.circle(overlay, (*col, 170), pts[-1], 3)
+            drawn = True
+        if drawn:
+            surface.blit(overlay, (0, 0))
+        return drawn
 
     def _render_hud_and_telemetry(self, surface: pygame.Surface) -> None:
         """Render dedicated right-hand telemetry panel, 6-layer decision traceability, and controls bar."""

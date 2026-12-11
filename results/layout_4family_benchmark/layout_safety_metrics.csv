@@ -1,0 +1,5 @@
+layout_family,population,seed,total_trajectories,raw_wall_viol_trajs,corrected_wall_viol_trajs,raw_boundary_viol_trajs,corrected_boundary_viol_trajs,raw_hist_nbr_trajs,corrected_hist_nbr_trajs,raw_pairwise_colliding_pairs,corrected_pairwise_colliding_pairs,total_pairs,infeasible_trajs,mean_disp_m,raw_sim_rel_ade_m,corrected_sim_rel_ade_m,evaluation_basis
+open_hall,10,42,100,6,0,5,0,3,0,0,2,450,1,0.0234,0.2205,0.2193,simulator_relative_not_real_world
+bottleneck,10,42,100,0,0,6,0,0,0,0,0,450,4,0.0388,0.2155,0.2156,simulator_relative_not_real_world
+corridor_network,10,42,0,,,,,,,,,0,,,,,NOT_EVALUATED_UNSUPPORTED_ENVMAP: MidLayoutCompatibilityError (non-rectangular T-junction void)
+multi_room,10,42,100,15,3,0,0,13,2,7,8,450,4,0.0485,0.2205,0.2291,simulator_relative_not_real_world

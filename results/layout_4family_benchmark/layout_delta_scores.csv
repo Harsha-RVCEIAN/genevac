@@ -1,0 +1,16 @@
+baseline_layout,candidate_layout,metric_name,unit,directionality,baseline_value,candidate_value,raw_delta,direction_aware_improvement,relative_pct,status
+open_hall,bottleneck,clearance_time_mean_s,s,lower_is_better,16.2667,29.0,12.7333,-12.7333,78.28,VALID
+open_hall,bottleneck,throughput_mean_ped_per_s,ped/s,higher_is_better,0.7383,0.414,-0.3243,-0.3243,-43.92,VALID
+open_hall,bottleneck,mean_evac_time_s,s,lower_is_better,9.7694,18.7667,8.9972,-8.9972,92.1,VALID
+open_hall,bottleneck,ersi_3seed_mean,score,higher_is_better,96.2954,84.2894,-12.006,-12.006,-12.47,VALID
+open_hall,bottleneck,ersi_seed42_formal_delta,score,higher_is_better,96.1892,84.9023,-11.2869,-11.2869,-11.73,VALID
+open_hall,corridor_network,clearance_time_mean_s,s,lower_is_better,16.2667,13.3,-2.9667,2.9667,-18.24,VALID
+open_hall,corridor_network,throughput_mean_ped_per_s,ped/s,higher_is_better,0.7383,0.9094,0.1711,0.1711,23.18,VALID
+open_hall,corridor_network,mean_evac_time_s,s,lower_is_better,9.7694,7.9667,-1.8028,1.8028,-18.45,VALID
+open_hall,corridor_network,ersi_3seed_mean,score,higher_is_better,96.2954,96.0806,-0.2149,-0.2149,-0.22,VALID
+open_hall,corridor_network,ersi_seed42_formal_delta,score,higher_is_better,96.1892,96.5493,0.3601,0.3601,0.37,VALID
+open_hall,multi_room,clearance_time_mean_s,s,lower_is_better,16.2667,15.5667,-0.7,0.7,-4.3,VALID
+open_hall,multi_room,throughput_mean_ped_per_s,ped/s,higher_is_better,0.7383,0.774,0.0357,0.0357,4.84,VALID
+open_hall,multi_room,mean_evac_time_s,s,lower_is_better,9.7694,11.7556,1.9861,-1.9861,20.33,VALID
+open_hall,multi_room,ersi_3seed_mean,score,higher_is_better,96.2954,93.6505,-2.645,-2.645,-2.75,VALID
+open_hall,multi_room,ersi_seed42_formal_delta,score,higher_is_better,96.1892,93.6509,-2.5383,-2.5383,-2.64,VALID

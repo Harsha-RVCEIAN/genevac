@@ -1,14 +1,23 @@
-claim_id,paper_location,metric_claimed,paper_value,verified_value,status,notes
-PC01,Table 2 / Page 2,CV ETH ADE (51 ETH windows),1.0161,1.016105,EXACT_MATCH,4-decimal rounding of 1.016105
-PC02,Table 2 / Page 2,Social-LSTM ETH ADE (51 ETH windows),1.0049,1.004889,EXACT_MATCH,4-decimal rounding of synchronized 1.004889
-PC03,Table 2 / Page 2,EvacMID ETH Mean-Traj ADE (51 ETH windows),1.0283,1.028324,EXACT_MATCH,4-decimal rounding of synchronized 1.028324
-PC04,Table 2 / Page 2,EvacMID HOTEL Oracle Best-of-20 ADE (145 HOTEL windows),0.3094,0.309417,EXACT_MATCH,Strictly labeled Oracle Best-of-20
-PC05,Table 3 / Page 2,EvacMID Evaluation Coverage,2350/2350 (1.000),2350/2350 (1.0),EXACT_MATCH,"All 5 subsets 0 fail, 0 excluded"
-PC06,Table 4 / Page 4,EvacMID ETH Mean / P95 Latency (ms),21.89 / 25.29,21.888 / 25.2912,EXACT_MATCH,"Batch=1, CPU, 2 warm-ups excluded; backed by raw_latency.csv"
-PC07,Table 4 / Page 4,MIDPredictor UNIV Mean / P95 Latency (ms),128.08 / 142.05,128.0791 / 142.0517,EXACT_MATCH,"Batch=1, CPU, 2 warm-ups excluded; backed by raw_latency.csv"
-PC08,Table 5 / Page 5,"Safety Layer Wall Violations (N=4,8,16)","16->0, 36->0, 44->0 (96->0)","16->0, 36->0, 44->0",EXACT_MATCH,Trajectory-level counts
-PC09,Table 5 / Page 5,Safety Layer Pairwise Colliding Pairs (N=8),29/280 -> 1/280,29/280 -> 1/280,EXACT_MATCH,Predicted-to-predicted pairs across 10 ticks
-PC10,Table 5 / Page 5,Safety Layer Infeasible Trajectories (N=16),3 (1.88%),3/160 = 1.875%,EXACT_MATCH,Rounded to 2 decimals
-PC11,Table 6 / Page 7,SFM N=10 Pair-Timesteps vs Unique Pairs,0 pair-timesteps / 1 unique pair,0 / 1 (min_sep=0.5962m),MINOR_INCONSISTENCY,sfm.py counts active agents at step end with d<0.599m; post-hoc counts all steps with d<0.600m (boundary 0.5962m missed or exited)
-PC12,Table 6 / Page 7,SFM N=32 Clearance / Throughput / Collisions,13.6s / 2.3529 ped/s / 143 / 42,13.6s / 2.3529 ped/s / 143 / 42,EXACT_MATCH,Matches SFM run and independent check
-PC13,Figure 6b / Page 7,"Phase 6B ERSI 6-seed Mean (N=4,10,20,32)","96.0, 91.5, 85.2, 75.7","95.955, 91.453, 85.224, 75.714",EXACT_MATCH,1-decimal rounding on chart; provisional equal weights & V=10m explicitly noted
+claim_id,paper_location,metric_and_mode,paper_value,recalculated_source_value,status,source_artifact_and_field,notes
+PC01,Table 2 & Sec 8 Q1 / PDF p2 & p8,CV ETH ADE (Deterministic 51 windows),1.0161 m,1.016105 m,ROUNDING_MATCH,model_accuracy.csv::ade_m,4-decimal rounding of 1.016105 m
+PC02,Table 2 & Table 7 & Sec 8 Q1 / PDF p1 p2 p8,Social-LSTM ETH ADE (Deterministic 51 windows),1.0049 m,1.004889 m,ROUNDING_MATCH,model_accuracy.csv::ade_m,4-decimal rounding of synchronized 1.004889 m
+PC03,Table 2 & Table 7 & Sec 8 Q1 / PDF p2 p8,EvacMID ETH Mean-Trajectory ADE (Stochastic Mean-Traj 51 windows),1.0283 m,1.028324 m,ROUNDING_MATCH,model_accuracy.csv::mean_trajectory_ade_m,4-decimal rounding of synchronized 1.028324 m
+PC04,Table 2 & Sec 3 PDF / p2 p3,EvacMID HOTEL Oracle Best-of-20 ADE (145 windows),0.3094 m,0.309417 m,ROUNDING_MATCH,model_accuracy.csv::oracle_best_of_k_ade_m,Strictly labeled Oracle Best-of-20
+PC05,Table 2 / PDF p2,CV ZARA2 ADE (Deterministic 379 windows),0.3939 m,0.393866 m,ROUNDING_MATCH,model_accuracy.csv::ade_m,CV leads 4/5 subsets (HOTEL ZARA1 ZARA2 UNIV)
+PC06,Sec 1 & Table 3 / PDF p2,ETH vs 5-Subset Evaluation Window Counts,51 ETH / 2350 total (51+145+183+379+1592),51 ETH / 2350 total,EXACT_MATCH,benchmark_metadata.json::eth_ucy_scope_clarification,All 4 predictors evaluated on identical sample IDs
+PC07,Table 3 & Table 7 / PDF p2 p8,Evaluation Coverage (4 evaluated models),2350/2350 (1.000) / 0 fail,2350/2350 (1.0),EXACT_MATCH,model_coverage.csv::coverage,0 failed and 0 excluded
+PC08,Table 4 / PDF p4,CV ETH Mean / Med / P95 Latency (ms),0.01 / 0.01 / 0.02,0.0146 / 0.0143 / 0.0154,ROUNDING_MATCH,raw_latency.csv -> model_latency.csv,CPU batch=1 2 warm-ups excluded
+PC09,Table 4 / PDF p4,Social-LSTM ETH Mean / Med / P95 Latency (ms),3.70 / 3.52 / 4.42,3.7020 / 3.5181 / 4.4192,ROUNDING_MATCH,raw_latency.csv -> model_latency.csv,CPU batch=1 2 warm-ups excluded
+PC10,Table 4 / PDF p4,EvacMID ETH Mean / Med / P95 Latency (ms),21.89 / 21.09 / 25.29,21.8880 / 21.0884 / 25.2912,ROUNDING_MATCH,raw_latency.csv -> model_latency.csv,CPU batch=1 2 warm-ups excluded
+PC11,Table 4 / PDF p4,MIDPredictor UNIV Mean / Med / P95 Latency (ms),128.08 / 126.26 / 142.05,128.0791 / 126.2616 / 142.0517,ROUNDING_MATCH,raw_latency.csv -> model_latency.csv,CPU batch=1 2 warm-ups excluded
+PC12,Table 7 & Sec 8 Q4 / PDF p1 p8,CV Mean CPU Latency Range across 5 subsets,0.0146-0.0302 ms,0.0146-0.0302 ms,EXACT_MATCH,model_latency.csv::mean_latency_ms,ETH=0.0146 to ZARA1=0.0302 ms
+PC13,Table 7 / PDF p8,Social-LSTM Mean CPU Latency Range across 5 subsets,3.7020-8.1876 ms,3.7020-8.1876 ms,EXACT_MATCH,model_latency.csv::mean_latency_ms,ETH=3.7020 to ZARA1=8.1876 ms
+PC14,Table 7 & Sec 8 Q8 / PDF p1 p4 p8,EvacMID Mean CPU Latency Range across 5 subsets,21.8880-39.7960 ms,21.8880-39.7960 ms,EXACT_MATCH,model_latency.csv::mean_latency_ms,ETH=21.8880 to ZARA2=39.7960 ms
+PC15,Table 7 & Sec 8 Q8 / PDF p1 p4 p8,MIDPredictor Mean CPU Latency Range across 5 subsets,127.0739-191.8407 ms,127.0739-191.8407 ms,EXACT_MATCH,model_latency.csv::mean_latency_ms,ETH=127.0739 to HOTEL=191.8407 ms
+PC16,Table 5 & Sec 8 Q6 / PDF p5,Safety Layer Wall Violations (N=4 8 16),16->0 36->0 44->0 (96->0),16->0 36->0 44->0,EXACT_MATCH,model_safety.csv::raw_wall_viol_trajs,Trajectory-level counts on building_main
+PC17,Table 5 / PDF p5,Safety Layer Pairwise Colliding Pairs (N=8),29/280 -> 1/280,29/280 -> 1/280,EXACT_MATCH,model_safety.csv::raw_pairwise_colliding_pairs,Predicted-to-predicted pairs across 10 ticks
+PC18,Table 5 / PDF p5,Safety Layer Infeasible Trajectories (N=16),3 (1.88%),3/160 = 1.875%,ROUNDING_MATCH,model_safety.csv::infeasible_trajs,Rounded to 2 decimals
+PC19,Table 6 / PDF p7,SFM Clearance & Throughput (N=4 10 20 32),11.4/0.3509; 11.5/0.8696; 11.9/1.6807; 13.6/2.3529,11.4/0.3509; 11.5/0.8696; 11.9/1.6807; 13.6/2.3529,EXACT_MATCH,benchmark_metadata.json::sfm_evacuation_benchmark,Throughput = evacuated / clearance_time_s
+PC20,Table 6 Footnote / PDF p7,SFM N=10 Pair-Timesteps vs Unique Pairs,0 pair-timesteps / 1 unique pair,0 (d<0.599m active) / 1 (d<0.600m all-step),MINOR_INCONSISTENCY,sfm.py::step vs benchmark_metadata.json,Explained explicitly in Table 6 footnote
+PC21,Table 6 & Fig 6b / PDF p7,ERSI 6-seed Mean (N=4 10 20 32),95.96; 91.45; 85.20; 75.65,95.9551; 91.4532; 85.2043; 75.6517,ROUNDING_MATCH,phase6b_exp1_multiseed_robustness.json,Provisional equal weights 0.2 and 10m clear-air ref
+PC22,Table 3 & Table 7 & Sec 8 / PDF p1 p8,Unevaluated Models (Trajectron++ LayoutMID SDD),NOT EVALUATED,NOT EVALUATED,EXACT_MATCH,benchmark_metadata.json::external_or_untrained_models,Never scored as 0 or ranked against evaluated models

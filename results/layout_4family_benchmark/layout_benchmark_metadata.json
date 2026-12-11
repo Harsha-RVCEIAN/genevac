@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-08T17:29:08.530015+00:00",
+  "seeds_sfm_ersi": [
+    42,
+    43,
+    44
+  ],
+  "population_sfm_ersi": 12,
+  "ersi_status": "PROVISIONAL_NOT_EMPIRICALLY_CALIBRATED",
+  "ersi_visibility_reference_m": 10.0,
+  "summary_by_family": {
+    "open_hall": {
+      "clearance_mean": 16.2667,
+      "clearance_std": 0.5686,
+      "throughput_mean": 0.7383,
+      "throughput_std": 0.0255,
+      "mean_evac_mean": 9.7694,
+      "mean_evac_std": 1.6575,
+      "ersi_mean": 96.2954,
+      "ersi_std": 1.1999,
+      "wall_viol_mean": 2.0,
+      "coll_steps_mean": 1.3333
+    },
+    "bottleneck": {
+      "clearance_mean": 29.0,
+      "clearance_std": 0.7937,
+      "throughput_mean": 0.414,
+      "throughput_std": 0.0115,
+      "mean_evac_mean": 18.7667,
+      "mean_evac_std": 0.5591,
+      "ersi_mean": 84.2894,
+      "ersi_std": 0.5327,
+      "wall_viol_mean": 5.6667,
+      "coll_steps_mean": 0.0
+    },
+    "corridor_network": {
+      "clearance_mean": 13.3,
+      "clearance_std": 1.4526,
+      "throughput_mean": 0.9094,
+      "throughput_std": 0.0988,
+      "mean_evac_mean": 7.9667,
+      "mean_evac_std": 1.6855,
+      "ersi_mean": 96.0806,
+      "ersi_std": 0.8119,
+      "wall_viol_mean": 0.0,
+      "coll_steps_mean": 0.0
+    },
+    "multi_room": {
+      "clearance_mean": 15.5667,
+      "clearance_std": 1.2423,
+      "throughput_mean": 0.774,
+      "throughput_std": 0.0591,
+      "mean_evac_mean": 11.7556,
+      "mean_evac_std": 0.1292,
+      "ersi_mean": 93.6505,
+      "ersi_std": 0.1658,
+      "wall_viol_mean": 51.3333,
+      "coll_steps_mean": 8.3333
+    }
+  }
+}
