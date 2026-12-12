@@ -248,7 +248,9 @@ class IntegratedSimulationApp:
         layout_overrides: Optional[Dict[str, Any]] = None,
         geometry_seed: Optional[int] = None,
         start_in_launcher: bool = False,
+        crowd_recovery: bool = True,
     ) -> None:
+        self.crowd_recovery: bool = bool(crowd_recovery)
         if population_count is not None:
             if isinstance(population_count, bool) or not isinstance(population_count, int) or population_count < 1:
                 raise ValueError(
@@ -1002,6 +1004,7 @@ class IntegratedSimulationApp:
             registry=registry,
             dt=self.dt,
             observation_interval=self.observation_interval,
+            crowd_recovery=self.crowd_recovery,
         )
 
         # Reset Part 2 adapter, step history buffer, heatmap engine & controllers
@@ -1027,6 +1030,7 @@ class IntegratedSimulationApp:
             registry=ref_registry,
             dt=self.dt,
             observation_interval=self.observation_interval,
+            crowd_recovery=self.crowd_recovery,
         )
         self._baseline_ref_paths.clear()
 
@@ -3872,6 +3876,11 @@ def build_cli_parser() -> argparse.ArgumentParser:
         help="Initial operating mode: original, prediction, assisted, or driven",
     )
     parser.add_argument(
+        "--no-crowd-recovery",
+        action="store_true",
+        help="Disable stall recovery, door queueing and dynamic exit rebalancing (legacy behaviour: stuck pedestrians stay BLOCKED)",
+    )
+    parser.add_argument(
         "--presentation",
         action="store_true",
         help="Launch directly into 5-stage Presentation Mode",
@@ -3912,6 +3921,7 @@ def resolve_cli_app_kwargs(args: argparse.Namespace) -> Dict[str, Any]:
         "population_count": args.population,
         "seed": args.seed,
         "mid_checkpoint_path": args.mid_checkpoint,
+        "crowd_recovery": not args.no_crowd_recovery,
     }
 
 

@@ -1418,6 +1418,8 @@ def advance_population_step(
     building: Building,
     dt: float,
     _target_only_id: Optional[str] = None,
+    recovery: bool = False,
+    hold_ids: Optional[set[str]] = None,
 ) -> list[PedestrianState]:
     """Advance a population of pedestrians by one step dt with deterministic separation.
 
@@ -1427,6 +1429,14 @@ def advance_population_step(
     - Wall-guarded right-hand rule deflection and step-fraction scaling.
     - Never pushes pedestrians through walls, obstacles, or outside walkable space.
     - Updates current_area_id across room/doorway/corridor transitions.
+
+    ``hold_ids`` lists pedestrians that must wait this step (door-metering queue discipline).
+
+    When ``recovery`` is True (crowd-recovery mode):
+    - touching a non-assigned open exit evacuates the pedestrian through that exit
+      (retargeting it) instead of marking it BLOCKED;
+    - a pedestrian that cannot move this step stays ACTIVE (with zero velocity) instead of
+      being declared permanently BLOCKED, so a stall-recovery layer can replan it.
 
     Returns:
         List of PedestrianState instances that transitioned from ACTIVE to BLOCKED during this step.
@@ -1451,6 +1461,10 @@ def advance_population_step(
             continue
         if ped.status != PedestrianStatus.ACTIVE:
             continue
+        if hold_ids and ped.id in hold_ids:
+            # Queue discipline: wait outside a congested doorway instead of pressing into it.
+            ped.velocity = Velocity2D(0.0, 0.0)
+            continue
 
         nominal = _propose_nominal_step(ped, dt)
         if nominal is None:
@@ -1467,9 +1481,18 @@ def advance_population_step(
         wrong_exit_hit = False
         for other_exit in building.exits:
             if other_exit.id != ped.target_exit_id:
-                crossed_wrong, _ = detect_exit_crossing(
+                crossed_wrong, wrong_pt = detect_exit_crossing(
                     curr_pos, proposed_pos, ped.radius, other_exit
                 )
+                if crossed_wrong and recovery and other_exit.is_open and wrong_pt is not None:
+                    # Crowd recovery: leave through the exit that was reached.
+                    ped.target_exit_id = other_exit.id
+                    ped.position = wrong_pt
+                    _update_pedestrian_area(ped, building)
+                    ped.freeze_at_evacuation()
+                    initial_evacuated_ids.add(ped.id)
+                    wrong_exit_hit = True
+                    break
                 if crossed_wrong:
                     ped.status = PedestrianStatus.BLOCKED
                     ped.velocity = Velocity2D(0.0, 0.0)
@@ -1730,6 +1753,9 @@ def advance_population_step(
         _, _, _, ux, uy, step_dist, _ = proposals[pid]
         ped.velocity = Velocity2D(0.0, 0.0)
         committed_end[pid] = curr_pos
+        if recovery:
+            # Stay ACTIVE; the stall-recovery layer decides whether to replan or give up.
+            continue
 
         # Determine if the pedestrian is permanently obstructed in a narrow passage by:
         # (a) a BLOCKED or permanently stationary pedestrian, or

@@ -1,0 +1,970 @@
+[
+  {
+    "name": "hall_empty",
+    "base": "hall_empty",
+    "feature": null,
+    "family": "open_hall",
+    "description": "Open hall with no pillars, two opposite exits (control case)",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_empty__exit_near",
+    "base": "hall_empty",
+    "feature": "exit_near",
+    "family": "open_hall",
+    "description": "Open hall with no pillars, two opposite exits (control case); one extra exit near the main exit",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_empty__exit_far",
+    "base": "hall_empty",
+    "feature": "exit_far",
+    "family": "open_hall",
+    "description": "Open hall with no pillars, two opposite exits (control case); one extra exit far from the existing exits",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_empty__obstacles",
+    "base": "hall_empty",
+    "feature": "obstacles",
+    "family": "open_hall",
+    "description": "Open hall with no pillars, two opposite exits (control case); extra interior obstacles",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 3,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_empty__wide",
+    "base": "hall_empty",
+    "feature": "wide",
+    "family": "open_hall",
+    "description": "Open hall with no pillars, two opposite exits (control case); wider exits and doors (~1.5x)",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      3.75,
+      3.75
+    ]
+  },
+  {
+    "name": "hall_empty__narrow",
+    "base": "hall_empty",
+    "feature": "narrow",
+    "family": "open_hall",
+    "description": "Open hall with no pillars, two opposite exits (control case); narrower exits and doors (~0.7x)",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      1.7,
+      1.7
+    ]
+  },
+  {
+    "name": "hall_pillars",
+    "base": "hall_pillars",
+    "feature": null,
+    "family": "open_hall",
+    "description": "Open hall with a 2x3 pillar grid, two opposite exits",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 6,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_pillars__exit_near",
+    "base": "hall_pillars",
+    "feature": "exit_near",
+    "family": "open_hall",
+    "description": "Open hall with a 2x3 pillar grid, two opposite exits; one extra exit near the main exit",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 3,
+    "obstacles": 6,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_pillars__exit_far",
+    "base": "hall_pillars",
+    "feature": "exit_far",
+    "family": "open_hall",
+    "description": "Open hall with a 2x3 pillar grid, two opposite exits; one extra exit far from the existing exits",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 3,
+    "obstacles": 6,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_pillars__obstacles",
+    "base": "hall_pillars",
+    "feature": "obstacles",
+    "family": "open_hall",
+    "description": "Open hall with a 2x3 pillar grid, two opposite exits; extra interior obstacles",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 8,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.5,
+      2.5
+    ]
+  },
+  {
+    "name": "hall_pillars__wide",
+    "base": "hall_pillars",
+    "feature": "wide",
+    "family": "open_hall",
+    "description": "Open hall with a 2x3 pillar grid, two opposite exits; wider exits and doors (~1.5x)",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 6,
+    "doorways": 0,
+    "exit_widths_m": [
+      3.75,
+      3.75
+    ]
+  },
+  {
+    "name": "hall_pillars__narrow",
+    "base": "hall_pillars",
+    "feature": "narrow",
+    "family": "open_hall",
+    "description": "Open hall with a 2x3 pillar grid, two opposite exits; narrower exits and doors (~0.7x)",
+    "width_m": 40.0,
+    "height_m": 30.0,
+    "exits": 2,
+    "obstacles": 6,
+    "doorways": 0,
+    "exit_widths_m": [
+      1.7,
+      1.7
+    ]
+  },
+  {
+    "name": "bottleneck_h",
+    "base": "bottleneck_h",
+    "feature": null,
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (horizontal)",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_h__exit_near",
+    "base": "bottleneck_h",
+    "feature": "exit_near",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (horizontal); one extra exit near the main exit",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_h__exit_far",
+    "base": "bottleneck_h",
+    "feature": "exit_far",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (horizontal); one extra exit far from the existing exits",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_h__obstacles",
+    "base": "bottleneck_h",
+    "feature": "obstacles",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (horizontal); extra interior obstacles",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 3,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_h__wide",
+    "base": "bottleneck_h",
+    "feature": "wide",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (horizontal); wider exits and doors (~1.5x)",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      3.0
+    ]
+  },
+  {
+    "name": "bottleneck_h__narrow",
+    "base": "bottleneck_h",
+    "feature": "narrow",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (horizontal); narrower exits and doors (~0.7x)",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      1.4
+    ]
+  },
+  {
+    "name": "bottleneck_v",
+    "base": "bottleneck_v",
+    "feature": null,
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (vertical)",
+    "width_m": 20.0,
+    "height_m": 40.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_v__exit_near",
+    "base": "bottleneck_v",
+    "feature": "exit_near",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (vertical); one extra exit near the main exit",
+    "width_m": 20.0,
+    "height_m": 40.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_v__exit_far",
+    "base": "bottleneck_v",
+    "feature": "exit_far",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (vertical); one extra exit far from the existing exits",
+    "width_m": 20.0,
+    "height_m": 40.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_v__obstacles",
+    "base": "bottleneck_v",
+    "feature": "obstacles",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (vertical); extra interior obstacles",
+    "width_m": 20.0,
+    "height_m": 40.0,
+    "exits": 1,
+    "obstacles": 3,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_v__wide",
+    "base": "bottleneck_v",
+    "feature": "wide",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (vertical); wider exits and doors (~1.5x)",
+    "width_m": 20.0,
+    "height_m": 40.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      3.0
+    ]
+  },
+  {
+    "name": "bottleneck_v__narrow",
+    "base": "bottleneck_v",
+    "feature": "narrow",
+    "family": "bottleneck",
+    "description": "Two chambers joined by a 1.2 m door, single exit (vertical); narrower exits and doors (~0.7x)",
+    "width_m": 20.0,
+    "height_m": 40.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      1.4
+    ]
+  },
+  {
+    "name": "bottleneck_multi",
+    "base": "bottleneck_multi",
+    "feature": null,
+    "family": "bottleneck",
+    "description": "Two chambers joined by three parallel 1.2 m doors, single exit",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 3,
+    "exit_widths_m": [
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_multi__exit_near",
+    "base": "bottleneck_multi",
+    "feature": "exit_near",
+    "family": "bottleneck",
+    "description": "Two chambers joined by three parallel 1.2 m doors, single exit; one extra exit near the main exit",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 3,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_multi__exit_far",
+    "base": "bottleneck_multi",
+    "feature": "exit_far",
+    "family": "bottleneck",
+    "description": "Two chambers joined by three parallel 1.2 m doors, single exit; one extra exit far from the existing exits",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 3,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_multi__obstacles",
+    "base": "bottleneck_multi",
+    "feature": "obstacles",
+    "family": "bottleneck",
+    "description": "Two chambers joined by three parallel 1.2 m doors, single exit; extra interior obstacles",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 3,
+    "doorways": 3,
+    "exit_widths_m": [
+      2.0
+    ]
+  },
+  {
+    "name": "bottleneck_multi__wide",
+    "base": "bottleneck_multi",
+    "feature": "wide",
+    "family": "bottleneck",
+    "description": "Two chambers joined by three parallel 1.2 m doors, single exit; wider exits and doors (~1.5x)",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 3,
+    "exit_widths_m": [
+      3.0
+    ]
+  },
+  {
+    "name": "bottleneck_multi__narrow",
+    "base": "bottleneck_multi",
+    "feature": "narrow",
+    "family": "bottleneck",
+    "description": "Two chambers joined by three parallel 1.2 m doors, single exit; narrower exits and doors (~0.7x)",
+    "width_m": 40.0,
+    "height_m": 20.0,
+    "exits": 1,
+    "obstacles": 0,
+    "doorways": 3,
+    "exit_widths_m": [
+      1.4
+    ]
+  },
+  {
+    "name": "corridor_straight",
+    "base": "corridor_straight",
+    "feature": null,
+    "family": "corridor_network",
+    "description": "Straight 40 m corridor with an exit at each end",
+    "width_m": 40.0,
+    "height_m": 3.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_straight__exit_near",
+    "base": "corridor_straight",
+    "feature": "exit_near",
+    "family": "corridor_network",
+    "description": "Straight 40 m corridor with an exit at each end; one extra exit near the main exit",
+    "width_m": 40.0,
+    "height_m": 3.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_straight__exit_far",
+    "base": "corridor_straight",
+    "feature": "exit_far",
+    "family": "corridor_network",
+    "description": "Straight 40 m corridor with an exit at each end; one extra exit far from the existing exits",
+    "width_m": 40.0,
+    "height_m": 3.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_straight__obstacles",
+    "base": "corridor_straight",
+    "feature": "obstacles",
+    "family": "corridor_network",
+    "description": "Straight 40 m corridor with an exit at each end; extra interior obstacles",
+    "width_m": 40.0,
+    "height_m": 3.0,
+    "exits": 2,
+    "obstacles": 2,
+    "doorways": 0,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_straight__wide",
+    "base": "corridor_straight",
+    "feature": "wide",
+    "family": "corridor_network",
+    "description": "Straight 40 m corridor with an exit at each end; wider exits and doors (~1.5x)",
+    "width_m": 40.0,
+    "height_m": 4.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      3.0,
+      3.0
+    ]
+  },
+  {
+    "name": "corridor_straight__narrow",
+    "base": "corridor_straight",
+    "feature": "narrow",
+    "family": "corridor_network",
+    "description": "Straight 40 m corridor with an exit at each end; narrower exits and doors (~0.7x)",
+    "width_m": 40.0,
+    "height_m": 3.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 0,
+    "exit_widths_m": [
+      1.2,
+      1.2
+    ]
+  },
+  {
+    "name": "corridor_t",
+    "base": "corridor_t",
+    "feature": null,
+    "family": "corridor_network",
+    "description": "Spine corridor with a south branch (T-junction), three exits",
+    "width_m": 40.0,
+    "height_m": 23.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_t__exit_near",
+    "base": "corridor_t",
+    "feature": "exit_near",
+    "family": "corridor_network",
+    "description": "Spine corridor with a south branch (T-junction), three exits; one extra exit near the main exit",
+    "width_m": 40.0,
+    "height_m": 23.0,
+    "exits": 4,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_t__exit_far",
+    "base": "corridor_t",
+    "feature": "exit_far",
+    "family": "corridor_network",
+    "description": "Spine corridor with a south branch (T-junction), three exits; one extra exit far from the existing exits",
+    "width_m": 40.0,
+    "height_m": 23.0,
+    "exits": 4,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_t__obstacles",
+    "base": "corridor_t",
+    "feature": "obstacles",
+    "family": "corridor_network",
+    "description": "Spine corridor with a south branch (T-junction), three exits; extra interior obstacles",
+    "width_m": 40.0,
+    "height_m": 23.0,
+    "exits": 3,
+    "obstacles": 2,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_t__wide",
+    "base": "corridor_t",
+    "feature": "wide",
+    "family": "corridor_network",
+    "description": "Spine corridor with a south branch (T-junction), three exits; wider exits and doors (~1.5x)",
+    "width_m": 40.0,
+    "height_m": 24.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      3.0,
+      3.0,
+      3.0
+    ]
+  },
+  {
+    "name": "corridor_t__narrow",
+    "base": "corridor_t",
+    "feature": "narrow",
+    "family": "corridor_network",
+    "description": "Spine corridor with a south branch (T-junction), three exits; narrower exits and doors (~0.7x)",
+    "width_m": 40.0,
+    "height_m": 23.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      1.2,
+      1.2,
+      1.2
+    ]
+  },
+  {
+    "name": "corridor_l",
+    "base": "corridor_l",
+    "feature": null,
+    "family": "corridor_network",
+    "description": "Spine corridor turning south (L-junction), two exits",
+    "width_m": 21.5,
+    "height_m": 23.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_l__exit_near",
+    "base": "corridor_l",
+    "feature": "exit_near",
+    "family": "corridor_network",
+    "description": "Spine corridor turning south (L-junction), two exits; one extra exit near the main exit",
+    "width_m": 21.5,
+    "height_m": 23.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_l__exit_far",
+    "base": "corridor_l",
+    "feature": "exit_far",
+    "family": "corridor_network",
+    "description": "Spine corridor turning south (L-junction), two exits; one extra exit far from the existing exits",
+    "width_m": 21.5,
+    "height_m": 23.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_l__obstacles",
+    "base": "corridor_l",
+    "feature": "obstacles",
+    "family": "corridor_network",
+    "description": "Spine corridor turning south (L-junction), two exits; extra interior obstacles",
+    "width_m": 21.5,
+    "height_m": 23.0,
+    "exits": 2,
+    "obstacles": 2,
+    "doorways": 1,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "corridor_l__wide",
+    "base": "corridor_l",
+    "feature": "wide",
+    "family": "corridor_network",
+    "description": "Spine corridor turning south (L-junction), two exits; wider exits and doors (~1.5x)",
+    "width_m": 22.0,
+    "height_m": 24.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      3.0,
+      3.0
+    ]
+  },
+  {
+    "name": "corridor_l__narrow",
+    "base": "corridor_l",
+    "feature": "narrow",
+    "family": "corridor_network",
+    "description": "Spine corridor turning south (L-junction), two exits; narrower exits and doors (~0.7x)",
+    "width_m": 21.5,
+    "height_m": 23.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 1,
+    "exit_widths_m": [
+      1.2,
+      1.2
+    ]
+  },
+  {
+    "name": "rooms_4",
+    "base": "rooms_4",
+    "feature": null,
+    "family": "multi_room",
+    "description": "Four rooms flanking a central corridor, two end exits",
+    "width_m": 30.0,
+    "height_m": 27.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 4,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_4__exit_near",
+    "base": "rooms_4",
+    "feature": "exit_near",
+    "family": "multi_room",
+    "description": "Four rooms flanking a central corridor, two end exits; one extra exit near the main exit",
+    "width_m": 30.0,
+    "height_m": 27.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 4,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_4__exit_far",
+    "base": "rooms_4",
+    "feature": "exit_far",
+    "family": "multi_room",
+    "description": "Four rooms flanking a central corridor, two end exits; one extra exit far from the existing exits",
+    "width_m": 30.0,
+    "height_m": 27.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 4,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_4__obstacles",
+    "base": "rooms_4",
+    "feature": "obstacles",
+    "family": "multi_room",
+    "description": "Four rooms flanking a central corridor, two end exits; extra interior obstacles",
+    "width_m": 30.0,
+    "height_m": 27.0,
+    "exits": 2,
+    "obstacles": 3,
+    "doorways": 4,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_4__wide",
+    "base": "rooms_4",
+    "feature": "wide",
+    "family": "multi_room",
+    "description": "Four rooms flanking a central corridor, two end exits; wider exits and doors (~1.5x)",
+    "width_m": 30.0,
+    "height_m": 28.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 4,
+    "exit_widths_m": [
+      3.0,
+      3.0
+    ]
+  },
+  {
+    "name": "rooms_4__narrow",
+    "base": "rooms_4",
+    "feature": "narrow",
+    "family": "multi_room",
+    "description": "Four rooms flanking a central corridor, two end exits; narrower exits and doors (~0.7x)",
+    "width_m": 30.0,
+    "height_m": 27.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 4,
+    "exit_widths_m": [
+      1.4,
+      1.4
+    ]
+  },
+  {
+    "name": "rooms_6_single",
+    "base": "rooms_6_single",
+    "feature": null,
+    "family": "multi_room",
+    "description": "Six rooms on one side of a long corridor, two end exits",
+    "width_m": 90.0,
+    "height_m": 15.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 6,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_6_single__exit_near",
+    "base": "rooms_6_single",
+    "feature": "exit_near",
+    "family": "multi_room",
+    "description": "Six rooms on one side of a long corridor, two end exits; one extra exit near the main exit",
+    "width_m": 90.0,
+    "height_m": 15.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 6,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_6_single__exit_far",
+    "base": "rooms_6_single",
+    "feature": "exit_far",
+    "family": "multi_room",
+    "description": "Six rooms on one side of a long corridor, two end exits; one extra exit far from the existing exits",
+    "width_m": 90.0,
+    "height_m": 15.0,
+    "exits": 3,
+    "obstacles": 0,
+    "doorways": 6,
+    "exit_widths_m": [
+      2.0,
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_6_single__obstacles",
+    "base": "rooms_6_single",
+    "feature": "obstacles",
+    "family": "multi_room",
+    "description": "Six rooms on one side of a long corridor, two end exits; extra interior obstacles",
+    "width_m": 90.0,
+    "height_m": 15.0,
+    "exits": 2,
+    "obstacles": 3,
+    "doorways": 6,
+    "exit_widths_m": [
+      2.0,
+      2.0
+    ]
+  },
+  {
+    "name": "rooms_6_single__wide",
+    "base": "rooms_6_single",
+    "feature": "wide",
+    "family": "multi_room",
+    "description": "Six rooms on one side of a long corridor, two end exits; wider exits and doors (~1.5x)",
+    "width_m": 90.0,
+    "height_m": 16.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 6,
+    "exit_widths_m": [
+      3.0,
+      3.0
+    ]
+  },
+  {
+    "name": "rooms_6_single__narrow",
+    "base": "rooms_6_single",
+    "feature": "narrow",
+    "family": "multi_room",
+    "description": "Six rooms on one side of a long corridor, two end exits; narrower exits and doors (~0.7x)",
+    "width_m": 90.0,
+    "height_m": 15.0,
+    "exits": 2,
+    "obstacles": 0,
+    "doorways": 6,
+    "exit_widths_m": [
+      1.4,
+      1.4
+    ]
+  }
+]

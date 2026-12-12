@@ -19,6 +19,7 @@ from genevac.pedestrian.registry import PedestrianRegistry
 from genevac.simulation.clock import SimulationClock
 from genevac.simulation.events import SimulationEvent, SimulationEventType
 from genevac.simulation.exceptions import NoRouteError
+from genevac.simulation.recovery import CrowdRecovery, RecoveryConfig
 from genevac.simulation.movement import (
     advance_pedestrian_step,
     advance_population_step,
@@ -53,6 +54,7 @@ class SimulationEngine:
         block_unassigned_exits: bool = True,
         prediction_config: Optional[Any] = None,
         prediction_service: Optional[Any] = None,
+        crowd_recovery: Union[bool, Any] = False,
     ) -> None:
         if not isinstance(building, Building):
             raise TypeError(f"building must be a Building instance, got {type(building).__name__}")
@@ -78,6 +80,13 @@ class SimulationEngine:
         self._open_exit_ids: set[str] = {ex.id for ex in self._building.exits if ex.is_open}
         self._block_unassigned_exits: bool = block_unassigned_exits
 
+        # Optional crowd recovery (stall recovery + dynamic exit rebalancing). Off by default so
+        # the legacy deterministic behaviour (permanent BLOCKED) is unchanged unless requested.
+        self._recovery: Optional[Any] = None
+        if crowd_recovery:
+            cfg = crowd_recovery if isinstance(crowd_recovery, RecoveryConfig) else None
+            self._recovery = CrowdRecovery(self._building, cfg)
+
         # Optional read-only prediction & safety integration (Phase 5 Part D)
         self._prediction_service: Optional[Any] = None
         if prediction_service is not None:
@@ -88,6 +97,11 @@ class SimulationEngine:
             self._prediction_service = SimulationPredictionService(prediction_config)
 
         self._initialize_simulation()
+
+    @property
+    def recovery(self) -> Optional[Any]:
+        """The crowd-recovery layer, or None when disabled."""
+        return self._recovery
 
     @property
     def building(self) -> Building:
@@ -407,7 +421,12 @@ class SimulationEngine:
             self._registry,
             self._building,
             self._clock.dt,
+            recovery=self._recovery is not None,
+            hold_ids=self._recovery.hold_ids(self._registry) if self._recovery is not None else None,
         )
+        if self._recovery is not None:
+            self._recovery.after_step(self._registry, self._clock.step_count, newly_blocked)
+            newly_blocked = [p for p in newly_blocked if p.status == PedestrianStatus.BLOCKED]
         for ped in newly_blocked:
             self._record_event(
                 event_type=SimulationEventType.BLOCKED,

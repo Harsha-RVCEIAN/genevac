@@ -108,6 +108,7 @@ and skips the graphical layout selector.
 | `--layout NAME` | Procedural layout: `open_hall`, `bottleneck`, `corridor_network`, `multi_room` |
 | `--population N` | Number of pedestrians (N >= 1), independent of the layout |
 | `--mode MODE` | Start mode: `original`, `prediction`, `assisted`, `driven` |
+| `--no-crowd-recovery` | Turn off stall recovery, door queueing and dynamic exit rebalancing (legacy behaviour: jammed pedestrians stay `BLOCKED`). Recovery is on by default |
 | `--layout-param KEY=VALUE` | Family-specific layout override, repeatable (e.g. `--layout-param num_rooms=6`) |
 | `--layout-config FILE` | JSON file with family-specific layout parameters |
 | `--map FILE` | Use an existing building JSON instead of `--layout` (mutually exclusive) |
@@ -117,6 +118,9 @@ and skips the graphical layout selector.
 | `--presentation` | Start directly in the 5-stage Presentation Mode |
 | `--mid-checkpoint FILE` | Use a trained MID predictor checkpoint instead of synthetic pre-training |
 | `--width` / `--height` / `--fps` | Window size (default 1440x860) and frame rate (default 30) |
+
+See [docs/CROWD_RECOVERY.md](docs/CROWD_RECOVERY.md) for how jams are handled (door queueing, stall recovery, exit rebalancing).
+A catalog of 60 ready-made layouts (10 base layouts x 5 feature settings, with benchmark) is described in [docs/LAYOUT_CATALOG.md](docs/LAYOUT_CATALOG.md); the JSON maps are in `maps/catalog/` and open with `--map maps/catalog/<name>.json`.
 
 Operating modes:
 

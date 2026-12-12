@@ -1,0 +1,303 @@
+{
+  "schema_version": "1.0",
+  "id": "bottleneck_multi__exit_near",
+  "width": 40.0,
+  "height": 20.0,
+  "walkable_areas": [
+    {
+      "id": "room_origin",
+      "bounds": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 20.0,
+        "height": 20.0
+      },
+      "connected_area_ids": [
+        "room_egress"
+      ],
+      "area_type": "room"
+    },
+    {
+      "id": "room_egress",
+      "bounds": {
+        "x": 20.0,
+        "y": 0.0,
+        "width": 20.0,
+        "height": 20.0
+      },
+      "connected_area_ids": [
+        "room_origin"
+      ],
+      "area_type": "room"
+    }
+  ],
+  "doorways": [
+    {
+      "id": "door_constriction_1_0",
+      "connected_area_ids": [
+        "room_origin",
+        "room_egress"
+      ],
+      "segment": {
+        "start": {
+          "x": 20.0,
+          "y": 4.4
+        },
+        "end": {
+          "x": 20.0,
+          "y": 5.6
+        }
+      },
+      "width": 1.2
+    },
+    {
+      "id": "door_constriction_1_1",
+      "connected_area_ids": [
+        "room_origin",
+        "room_egress"
+      ],
+      "segment": {
+        "start": {
+          "x": 20.0,
+          "y": 9.4
+        },
+        "end": {
+          "x": 20.0,
+          "y": 10.6
+        }
+      },
+      "width": 1.2
+    },
+    {
+      "id": "door_constriction_1_2",
+      "connected_area_ids": [
+        "room_origin",
+        "room_egress"
+      ],
+      "segment": {
+        "start": {
+          "x": 20.0,
+          "y": 14.4
+        },
+        "end": {
+          "x": 20.0,
+          "y": 15.6
+        }
+      },
+      "width": 1.2
+    }
+  ],
+  "exits": [
+    {
+      "id": "exit_egress",
+      "segment": {
+        "start": {
+          "x": 40.0,
+          "y": 9.0
+        },
+        "end": {
+          "x": 40.0,
+          "y": 11.0
+        }
+      },
+      "width": 2.0,
+      "boundary": "right",
+      "connected_area_id": "room_egress",
+      "is_open": true
+    },
+    {
+      "id": "exit_extra_near",
+      "segment": {
+        "start": {
+          "x": 40.0,
+          "y": 2.9
+        },
+        "end": {
+          "x": 40.0,
+          "y": 4.9
+        }
+      },
+      "width": 2.0,
+      "boundary": "right",
+      "connected_area_id": "room_egress",
+      "is_open": true
+    }
+  ],
+  "walls": [
+    {
+      "id": "wall_ext_top_0",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_bottom_1",
+      "start": {
+        "x": 0.0,
+        "y": 20.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 20.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_left_2",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 0.0,
+        "y": 20.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_right_3_exit_extra_near_0",
+      "start": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 2.9
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_right_3_exit_extra_near_1",
+      "start": {
+        "x": 40.0,
+        "y": 4.9
+      },
+      "end": {
+        "x": 40.0,
+        "y": 9.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_right_4",
+      "start": {
+        "x": 40.0,
+        "y": 11.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 20.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_divider_0",
+      "start": {
+        "x": 20.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 20.0,
+        "y": 4.4
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "center"
+    },
+    {
+      "id": "wall_divider_1",
+      "start": {
+        "x": 20.0,
+        "y": 5.6
+      },
+      "end": {
+        "x": 20.0,
+        "y": 9.4
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "center"
+    },
+    {
+      "id": "wall_divider_2",
+      "start": {
+        "x": 20.0,
+        "y": 10.6
+      },
+      "end": {
+        "x": 20.0,
+        "y": 14.4
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "center"
+    },
+    {
+      "id": "wall_divider_3",
+      "start": {
+        "x": 20.0,
+        "y": 15.6
+      },
+      "end": {
+        "x": 20.0,
+        "y": 20.0
+      },
+      "thickness": 0.2,
+      "wall_type": "interior",
+      "alignment": "center"
+    }
+  ],
+  "obstacles": [],
+  "spawn_regions": [],
+  "metadata": {
+    "family_name": "BottleneckConstriction",
+    "generator_version": "1.0.0",
+    "seed": 42,
+    "parameters": {
+      "room_width": 20.0,
+      "room_height": 20.0,
+      "constriction_width": 1.2,
+      "constriction_offset": 0.0,
+      "orientation": "horizontal",
+      "exit_width": 2.0,
+      "exit_boundary": null,
+      "wall_thickness": 0.2,
+      "num_chambers": 2,
+      "constriction_count": 3
+    },
+    "room_count": 2,
+    "obstacle_count": 0,
+    "exit_count": 2,
+    "total_walkable_area": 800.0,
+    "complexity_score": 0.4383,
+    "complexity_factors": {
+      "compartmentalization": 0.1,
+      "topological_density": 1.0,
+      "obstacle_density": 0.0,
+      "bottleneck_severity": 0.6667,
+      "exit_distribution": 0.2
+    },
+    "catalog_name": "bottleneck_multi__exit_near",
+    "catalog_base": "bottleneck_multi",
+    "catalog_feature": "exit_near",
+    "layout_family": "bottleneck"
+  }
+}

@@ -1,0 +1,176 @@
+{
+  "schema_version": "1.0",
+  "id": "corridor_straight__narrow",
+  "width": 40.0,
+  "height": 3.0,
+  "walkable_areas": [
+    {
+      "id": "corridor_main",
+      "bounds": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 40.0,
+        "height": 3.0
+      },
+      "connected_area_ids": [],
+      "area_type": "corridor"
+    }
+  ],
+  "doorways": [],
+  "exits": [
+    {
+      "id": "exit_west",
+      "segment": {
+        "start": {
+          "x": 0.0,
+          "y": 0.9
+        },
+        "end": {
+          "x": 0.0,
+          "y": 2.1
+        }
+      },
+      "width": 1.2,
+      "boundary": "left",
+      "connected_area_id": "corridor_main",
+      "is_open": true
+    },
+    {
+      "id": "exit_east",
+      "segment": {
+        "start": {
+          "x": 40.0,
+          "y": 0.9
+        },
+        "end": {
+          "x": 40.0,
+          "y": 2.1
+        }
+      },
+      "width": 1.2,
+      "boundary": "right",
+      "connected_area_id": "corridor_main",
+      "is_open": true
+    }
+  ],
+  "walls": [
+    {
+      "id": "wall_ext_top_0",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_bottom_1",
+      "start": {
+        "x": 0.0,
+        "y": 3.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_left_2",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 0.0,
+        "y": 0.9
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_left_3",
+      "start": {
+        "x": 0.0,
+        "y": 2.1
+      },
+      "end": {
+        "x": 0.0,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_ext_right_4",
+      "start": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 0.9
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_ext_right_5",
+      "start": {
+        "x": 40.0,
+        "y": 2.1
+      },
+      "end": {
+        "x": 40.0,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    }
+  ],
+  "obstacles": [],
+  "spawn_regions": [],
+  "metadata": {
+    "family_name": "CorridorNetwork",
+    "generator_version": "1.0.0",
+    "seed": 42,
+    "parameters": {
+      "spine_length": 40.0,
+      "spine_width": 3.0,
+      "junction_type": "STRAIGHT",
+      "branch_length": 20.0,
+      "branch_width": 3.0,
+      "branch_offset": 20.0,
+      "branch_side": "south",
+      "exit_width": 1.2,
+      "wall_thickness": 0.2
+    },
+    "room_count": 1,
+    "obstacle_count": 0,
+    "exit_count": 2,
+    "total_walkable_area": 120.0,
+    "complexity_score": 0.0,
+    "complexity_factors": {
+      "compartmentalization": 0.0,
+      "topological_density": 0.0,
+      "obstacle_density": 0.0,
+      "bottleneck_severity": 0.0,
+      "exit_distribution": 0.0
+    },
+    "catalog_name": "corridor_straight__narrow",
+    "catalog_base": "corridor_straight",
+    "catalog_feature": "narrow",
+    "layout_family": "corridor_network"
+  }
+}

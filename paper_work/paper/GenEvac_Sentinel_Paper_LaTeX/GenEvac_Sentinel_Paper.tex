@@ -1,0 +1,522 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array}
+\usepackage{textcomp}
+\usepackage{url}
+\usepackage{mathptmx}
+\def\BibTeXurl{\relax}
+
+\begin{document}
+
+\title{GenEvac-Sentinel: Coupling Vision-Based Crowd Counting with Diffusion-Based Trajectory Prediction for Layout-Aware Evacuation Analysis}
+
+\author{
+\begin{tabular}[t]{ccc}
+\textbf{Pavan R} & \textbf{Sudhakar S} & \textbf{Sushanth Nayak}\\
+\small Dept.\ of CSE (AI \& ML) & \small Dept.\ of CSE & \small Dept.\ of ISE\\
+\small RV College of Engineering & \small RV College of Engineering & \small RV College of Engineering\\
+\small Bangalore, India & \small Bangalore, India & \small Bangalore, India\\
+\small pavanr.ai24@rvce.edu.in & \small sudhakars.cs25@rvce.edu.in & \small sushanthnayak.is24@rvce.edu.in
+\end{tabular}\\[1.6ex]
+\begin{tabular}[t]{ccc}
+\textbf{Harsha K S} & \textbf{Sachin Manigandan} & \textbf{Dr.\ Vinay Hegde}\\
+\small Dept.\ of CSE (AI \& ML) & \small Dept.\ of CSE & \small Professor, Dept.\ of CSE\\
+\small RV College of Engineering & \small RV College of Engineering & \small RV College of Engineering\\
+\small Bangalore, India & \small Bangalore, India & \small Bangalore, India\\
+\small harshaks.ai24@rvce.edu.in & \small sachinm.cs24@rvce.edu.in & \small vinayvhegde@rvce.edu.in
+\end{tabular}
+}
+
+\maketitle
+
+\begin{abstract}
+Evacuation planning depended on two quantities that were rarely studied together: how many people were present, and how the layout of the space shaped their movement. This paper presented GenEvac-Sentinel, a framework that connected the two. A fine-tuned YOLOv8n person detector estimated the population from a video, and the mean of the per-frame counts was used as the number of simulated pedestrians. The population was then placed in one of four procedural layouts (open hall, bottleneck, corridor network, multi-room) and simulated with a physics-based engine. A read-only analytics layer observed the simulation and produced evacuation metrics, heatmaps, and trajectory predictions. Three predictors were compared on the ETH/UCY benchmark (2,350 windows, five scenes): a constant-velocity baseline, a Social-LSTM, and an evacuation-specific diffusion model (Evacuation MID). A collision-avoidance safety layer post-processed the predictions, and a provisional Evacuation Route Safety Index (ERSI) with a direction-aware Delta Score compared layouts. The constant-velocity baseline was the most accurate non-oracle predictor on four of five scenes, while Evacuation MID was the best stochastic model and produced diverse, obstacle-aware alternatives at about 22--40 ms per sample on a CPU. The safety layer removed all wall violations in the tested runs. Among the layouts, a 1.2 m bottleneck increased clearance time by 78\% and reduced ERSI by about 12 points relative to an open hall. The framework was intended as a decision-support prototype; its indices were provisional and its results were simulator-relative.
+\end{abstract}
+
+\begin{IEEEkeywords}
+crowd evacuation, person counting, YOLOv8, trajectory prediction, diffusion models, social force model, evacuation safety index
+\end{IEEEkeywords}
+
+\section{Introduction}
+Crowd emergencies at stations, stadiums, and public buildings are rare, but their consequences can be severe. Planners therefore wanted to know, well before any incident, how a given crowd would get out of a given space. The question proved hard for two reasons. The number of people was usually a rough estimate and not a known value. And the geometry of the space, such as the width of an exit, the position of pillars or the split into rooms, changed crowd movement in ways that were hard to judge by eye.
+
+Earlier research has addressed these difficulties separately. Physics-based models, such as the social force model, reproduced many features of crowd motion and escape panic \cite{helbing1995,helbing2000}. Computer-vision methods estimated the number of people in images and video \cite{redmon2016,shao2018,li2018}. Learning-based trajectory predictors forecasted how individual pedestrians would move \cite{alahi2016,gupta2018,salzmann2020,gu2022}. However, these lines of work were seldom combined in a single workflow in which a video determined the population, a chosen layout determined the environment, and the resulting evacuation was simulated, predicted, checked for safety, and scored.
+
+This paper presented GenEvac-Sentinel, a framework developed to join these steps. The work was divided into two modules. Module~A addressed perception: it fine-tuned a lightweight detector and defined how a population estimate was obtained from a video. Module~B addressed simulation and analytics: it provided the simulation engine, four layout families, an observation layer, trajectory predictors, a safety layer, and layout comparison metrics.
+
+The contributions of this work were as follows.
+\begin{enumerate}
+\item A workflow in which the simulated population was taken from a video as the rounded mean of per-frame person counts produced by a fine-tuned YOLOv8n detector.
+\item A read-only analytics architecture that observed a running simulation without changing it, and supplied metrics, heatmaps, and predictions.
+\item A side-by-side test of a constant-velocity baseline, a Social-LSTM, and an evacuation-specific diffusion predictor on identical ETH/UCY windows, in which accuracy, diversity, latency, and safety were each reported on their own.
+\item A layout comparison across four building families using a provisional route safety index and a direction-aware Delta Score.
+\end{enumerate}
+
+Related work was reviewed in Section~II, and Section~III outlined the system and its architecture. The methods were described in Section~IV, the experimental setup in Section~V, and the results in Section~VI. Limitations were discussed in Section~VII, and the paper closed with its conclusions in Section~VIII.
+
+\section{Related Work}
+\subsection{Crowd Dynamics and Evacuation Modelling}
+Helbing and Moln\'ar described each pedestrian as a particle that was pulled toward a goal and pushed away from other people and from walls \cite{helbing1995}. Helbing et al.\ later applied the idea to escape panic and found that a narrow exit could clog and injure people \cite{helbing2000}. Field studies of real crowd disasters reported stop-and-go waves and crowd turbulence once the density became high \cite{helbing2007}, and controlled bottleneck experiments showed how strongly exit width affected the flow \cite{seyfried2009}. These findings were the reason a social-force baseline and a bottleneck layout were included in the present work. Such models did not, however, estimate the population from real footage, and they did not forecast the paths of individual people.
+
+\subsection{Person Detection and Crowd Counting}
+Object detectors such as YOLO predict bounding boxes in a single pass and run at real-time speed \cite{redmon2016}. The Ultralytics YOLOv8 family offered small variants suited to limited hardware \cite{jocher2023}. The CrowdHuman benchmark provided full-body annotations in crowded scenes, where heavy occlusion reduced detector recall \cite{shao2018}. A different approach, density-map regression, estimated a count by integrating a predicted density map. The multi-column network of Zhang et al.\ and the dilated network CSRNet were influential examples \cite{zhang2016,li2018}. Density regression suited very dense scenes, whereas detection was more suitable for sparse and moderate scenes in which individual people could be separated. The PETS2009 benchmark supplied annotated multi-person video that was used for independent counting checks \cite{ferryman2009}.
+
+\subsection{Trajectory Prediction}
+Social-LSTM modelled interaction by pooling the hidden states of nearby pedestrians \cite{alahi2016}. Social-GAN generated several plausible futures with an adversarial objective \cite{gupta2018}. Trajectron++ combined graph-structured recurrent models with dynamics constraints \cite{salzmann2020}. More recently, diffusion models \cite{ho2020} were applied to this task, and the motion indeterminacy diffusion (MID) model treated the uncertainty of walking behaviour as a reverse diffusion process \cite{gu2022}. The ETH and UCY datasets became the standard benchmark for this problem \cite{pellegrini2009,lerner2007}. Reports on this benchmark frequently used the best of many samples, which was optimistic because it used the ground truth to choose the sample. For this reason, the present work reported ordinary and best-of-$K$ errors separately. A constant-velocity model was kept in the comparison as well, since simple baselines had a record of doing well over short horizons.
+
+\subsection{Crowd Motion Analysis and Safety Indicators}
+Optical flow, such as the polynomial-expansion method of Farneb\"ack \cite{farneback2003}, was often used to describe how a crowd moved as a whole, and the social force model was applied to spot abnormal behaviour in video \cite{mehran2009}. These methods said what a crowd was doing. They did not say how a particular building layout would change an evacuation. Route-level safety scores that mixed geometry, density, and congestion looked promising, but no calibrated index was widely accepted, so a provisional one was introduced here and its limits were stated openly.
+
+\subsection{Research Gap}
+As far as the authors could find, few studies linked video-based population estimation, layout-specific simulation, multi-modal trajectory prediction, and layout-level safety scoring in one reproducible workflow. Detectors and density networks counted people but did not simulate their movement. Social-force models simulated movement but did not take a count from real footage. Trajectory predictors forecast paths but did not score a building layout, and abnormal-behaviour detectors flagged events without comparing designs. GenEvac-Sentinel was built to close part of that gap at prototype level.
+
+\section{System Overview}
+Fig.~\ref{fig:pipeline} outlined the workflow. A user uploaded a video, and the detector counted people in sampled frames. The mean count became the population $N$. The user then selected a layout, and the simulation engine moved the $N$ pedestrians toward the exits. An observation adapter read snapshots from the engine at a fixed interval and stored them in a history buffer. The predictors, safety layer, and metrics all worked from this buffer. A design rule was that the analytics layer never modified the engine; it only read from it. A web page was designed to provide the upload, population review, and layout selection steps.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/pipeline.png}
+\caption{Overall workflow of GenEvac-Sentinel. Module~A produced the population from a video. Module~B simulated, predicted, checked, and scored the evacuation.}
+\label{fig:pipeline}
+\end{figure*}
+
+Fig.~\ref{fig:arch} presented the architecture in more detail. The system was organised in four layers. The perception layer (Module~A) turned a video into a population. The simulation layer generated the chosen layout and ran the engine. The observation layer polled the engine through the adapter and kept the results in a history buffer that was scoped to each run. The analytics layer sat on top of that buffer and held the metrics and heatmaps, the three predictors, the safety layer, and the scenario comparison with ERSI and the Delta Score. Results were written to CSV, JSON, and Markdown files and were also shown in the interactive application. Because the analytics layer only read from the buffer, any component in it could be added, replaced, or removed without touching the engine.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/architecture.png}
+\caption{Layered architecture of GenEvac-Sentinel. The analytics layer read engine snapshots through the observation layer and never modified the simulation.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Methodology}
+\subsection{Population Estimation}
+The detector was a YOLOv8n network initialised from pretrained weights and fine-tuned on CrowdHuman (15,000 training and 4,370 validation images). Only the person class was kept, and regions marked as ignored were excluded. At inference, the confidence threshold was 0.25 and the image size was 640 pixels. For an uploaded video, frames were sampled at a fixed rate, and the detector counted persons in every sampled frame. If $c_t$ denoted the count in sampled frame $t$ out of $T$ frames, the population was
+\begin{equation}
+N = \operatorname{round}\!\left(\frac{1}{T}\sum_{t=1}^{T} c_t\right).
+\label{eq:pop}
+\end{equation}
+Averaging reduced random errors, such as a person missed in one frame, but it could not remove a systematic bias of the detector. The detector settings are listed in Table~\ref{tab:cfg}.
+
+\begin{table}[t]
+\caption{Detector and population-estimation settings}
+\label{tab:cfg}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Setting & Value \\
+\midrule
+Network & YOLOv8n, pretrained weights \\
+Fine-tuning data & CrowdHuman, person class only \\
+Training / validation images & 15,000 / 4,370 \\
+Confidence threshold & 0.25 \\
+Input image size & 640 pixels \\
+Population rule & Rounded mean of per-frame counts \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The per-frame counting error was summarised by three measures. With predicted count $\hat{c}_t$ and true count $c_t^{*}$ in frame $t$,
+\begin{equation}
+\mathrm{MAE}=\frac{1}{T}\sum_{t=1}^{T}\left|\hat{c}_t-c_t^{*}\right|,\qquad
+\mathrm{RMSE}=\sqrt{\frac{1}{T}\sum_{t=1}^{T}\left(\hat{c}_t-c_t^{*}\right)^{2}},
+\label{eq:count}
+\end{equation}
+and the mean signed error $b=\frac{1}{T}\sum_{t}(\hat{c}_t-c_t^{*})$ measured the bias. The bias relative to the true mean count was
+\begin{equation}
+\delta_b = 100\,\frac{b}{\bar{c}^{*}}\ \%.
+\label{eq:bias}
+\end{equation}
+Detection quality used precision $P=\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$ and recall $R=\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, where TP, FP, and FN were the true positive, false positive, and false negative detections. The per-frame counts were shown to the user before the simulation was started, and $N$ was limited to a range that the engine had been tested on. Because the true population was never known exactly, a sensitivity range $N_{\pm}=\mathrm{round}\big((1\pm\delta)N\big)$ with $\delta=0.2$ was proposed for planning runs.
+
+\subsection{Layouts and Simulation Engine}
+The simulation engine moved pedestrians, each with a position, velocity, radius, status, and target exit. Four procedural layout families were generated from a geometry seed: an open hall ($40\times30$ m, two exits, six pillars), a bottleneck ($40\times20$ m, one exit with a 1.2 m constriction), a corridor network ($40\times23$ m, three exits, T-junction), and a multi-room building ($30\times27$ m, four rooms, two exits). A social-force evacuation model \cite{helbing1995} was used as the baseline simulator for the layout comparison. In its standard form, the acceleration of pedestrian $i$ with desired speed $v_i^0$, desired direction $\mathbf{e}_i$, velocity $\mathbf{v}_i$, and relaxation time $\tau$ was
+\begin{equation}
+m_i\frac{d\mathbf{v}_i}{dt}=m_i\frac{v_i^{0}\mathbf{e}_i-\mathbf{v}_i}{\tau}+\sum_{j\ne i}\mathbf{f}_{ij}+\sum_{W}\mathbf{f}_{iW},
+\label{eq:sfm}
+\end{equation}
+where $\mathbf{f}_{ij}$ and $\mathbf{f}_{iW}$ were the repulsive forces from other pedestrians and from walls. The geometry of the four families was listed in Table~\ref{tab:lay}. Each layout was checked for validity before a run, and a graphical selector let the user preview it first.
+
+\begin{table}[t]
+\caption{Procedural layout families}
+\label{tab:lay}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+Layout & Size (m) & Exits & Main feature \\
+\midrule
+Open hall & $40\times30$ & 2 & Six pillar obstacles \\
+Bottleneck & $40\times20$ & 1 & 1.2 m constriction \\
+Corridor network & $40\times23$ & 3 & T-junction corridors \\
+Multi-room & $30\times27$ & 2 & Four rooms and a corridor \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Observation and History}
+An adapter polled the engine every 0.4 s, validated and de-duplicated the observations, and wrote them into run-specific buffers. Evaluation windows used eight observed and twelve future steps. Observation times were never later than the reference time, and ground-truth times were always later, which prevented information leakage. Tests also checked that the engine state was the same before and after observation.
+
+\subsection{Trajectory Predictors}
+Three predictors were compared. The \emph{constant-velocity} (CV) model extrapolated the last observed velocity,
+\begin{equation}
+\hat{y}_{t+k}=y_t+k\,\Delta t\,\mathbf{v}_t,\qquad \mathbf{v}_t=\frac{y_t-y_{t-1}}{\Delta t},
+\label{eq:cv}
+\end{equation}
+with $\Delta t=0.4$~s. The \emph{Social-LSTM} model \cite{alahi2016} produced one trajectory from pooled neighbour states. \emph{Evacuation MID} was a small diffusion-based sampler in the spirit of MID \cite{gu2022}. It generated $K$ futures from noise, and each future was conditioned on the pedestrian history, interaction features with neighbours (closest point of approach, time to collision, front cone, local density), the target exit, and obstacle geometry. Each sample was guided independently, so that alternatives such as passing an obstacle on the left or the right remained separate. A larger general MID-style model was also evaluated for comparison.
+
+In the diffusion formulation, a clean future trajectory $x_0$ was gradually corrupted over $S$ steps,
+\begin{equation}
+q(x_s\mid x_{s-1})=\mathcal{N}\big(\sqrt{1-\beta_s}\,x_{s-1},\,\beta_s\mathbf{I}\big),
+\label{eq:diff}
+\end{equation}
+so that, with $\alpha_s=1-\beta_s$ and $\bar{\alpha}_s=\prod_{u=1}^{s}\alpha_u$, a noisy sample could be drawn directly from the clean one,
+\begin{equation}
+x_s=\sqrt{\bar{\alpha}_s}\,x_0+\sqrt{1-\bar{\alpha}_s}\,\epsilon,\qquad \epsilon\sim\mathcal{N}(0,\mathbf{I}).
+\label{eq:closed}
+\end{equation}
+A network learned the reverse step $p_\theta(x_{s-1}\mid x_s,c)$ given the condition $c$ \cite{ho2020,gu2022}. In the standard formulation, training minimised the noise-prediction loss
+\begin{equation}
+\mathcal{L}=\mathbb{E}_{x_0,\epsilon,s}\big\|\epsilon-\epsilon_\theta(x_s,s,c)\big\|_2^{2}.
+\label{eq:loss}
+\end{equation} At test time, $K$ different noise samples were denoised into $K$ different futures. The Evacuation MID model was kept small (159,320 parameters) so that it could run inside an interactive loop.
+
+\subsection{Safety Layer}
+A read-only safety layer processed each predicted path. Points outside the walkable area or inside obstacles were moved to the nearest feasible position, and the layer recorded how many trajectories were infeasible and how far points moved. For a predicted point $\hat{y}_t$ and the walkable set $\mathcal{W}$ (the floor area without walls and obstacles), the corrected point was
+\begin{equation}
+\tilde{y}_t=\arg\min_{z\in\mathcal{W}}\lVert z-\hat{y}_t\rVert_2,
+\label{eq:proj}
+\end{equation}
+and the mean displacement over $P$ corrected points was $\bar{d}=\frac{1}{P}\sum_{p}\lVert\tilde{y}_p-\hat{y}_p\rVert_2$. Because this was done on simulated scenes, the resulting errors were treated as simulator-relative rather than as real-world accuracy.
+
+\subsection{Evacuation Route Safety Index and Delta Score}
+For a structurally feasible route, five risks $r_i\in[0,1]$ were computed: detour, clearance, peak density, exit queue, and visibility. They were combined by a weighted geometric product,
+\begin{equation}
+\mathrm{ERSI} = 100\prod_{i=1}^{5}(1-r_i)^{w_i},
+\label{eq:ersi}
+\end{equation}
+where a higher value meant a safer route. All weights were equal ($w_i=0.2$), and the thresholds were engineering defaults: a safe clearance of 1.0 m, a critical density of 4 persons/m$^2$, a reference queue of 20 pedestrians, and a reference visibility of 10 m. Table~\ref{tab:ersi} lists the five risk terms. The index was not calibrated against real incidents and was used only to compare layouts.
+
+\begin{table}[t]
+\caption{Risk terms of the route safety index}
+\label{tab:ersi}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Term & Quantity measured & Reference & Weight \\
+\midrule
+$r_1$ & Detour of the route & default & 0.2 \\
+$r_2$ & Clearance to walls and obstacles & 1.0 m & 0.2 \\
+$r_3$ & Peak local density & 4 ped/m$^2$ & 0.2 \\
+$r_4$ & Queue at the exit & 20 ped & 0.2 \\
+$r_5$ & Visibility along the route & 10 m & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For a baseline value $M_b$ and a candidate value $M_c$, the Delta Score reported the raw difference, the relative change, and a direction-aware improvement,
+\begin{equation}
+\Delta M=M_c-M_b,\qquad
+\Delta_{\%}=100\,\frac{\Delta M}{|M_b|},\qquad
+I=\sigma\,\Delta_{\%},
+\label{eq:delta}
+\end{equation}
+where $\sigma=+1$ when a higher value was better and $\sigma=-1$ when a lower value was better, so that $I>0$ always meant that the candidate was better. ERSI differences were reported only when both routes were feasible and used identical settings.
+
+\section{Experimental Setup}
+\subsection{Datasets}
+Four public datasets were used (Table~\ref{tab:data}). CrowdHuman supplied crowded still images for fine-tuning the detector. PETS2009 supplied video with annotated boxes for an independent counting check. ShanghaiTech supplied head-annotated images for the density network. ETH/UCY supplied pedestrian trajectories for the prediction benchmark. All trajectory scenes were converted to metres and sampled at 0.4 s.
+
+\begin{table}[t]
+\caption{Datasets used in the study}
+\label{tab:data}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}lll@{}}
+\toprule
+Dataset & Use & Size \\
+\midrule
+CrowdHuman \cite{shao2018} & Detector fine-tuning & 15,000 train / 4,370 val images \\
+PETS2009 S2.L1 \cite{ferryman2009} & Counting check & 795 frames, 4,650 boxes \\
+ShanghaiTech \cite{zhang2016} & Density network & 1,195 images, 328,823 heads \\
+ETH/UCY \cite{pellegrini2009,lerner2007} & Trajectory benchmark & 5 scenes, 2,350 windows \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Detection and Counting}
+Detection quality was measured on the CrowdHuman validation set by precision, recall, and mean average precision (mAP). Counting accuracy was checked on PETS2009 S2.L1 video (795 frames, mean of 5.85 persons per frame) using the mean absolute error (MAE), the root mean squared error (RMSE), and the mean signed error. The crowd-density network CSRNet-style model was also evaluated for comparison on ShanghaiTech and PETS2009.
+
+\subsection{Trajectory Prediction}
+The five ETH/UCY scenes (ETH, HOTEL, ZARA1, ZARA2, UNIV) were evaluated with leave-one-scene-out testing, giving 51, 145, 183, 379, and 1,592 non-overlapping windows (2,350 in total). Stochastic models produced $K=20$ samples with a fixed seed. All models were evaluated on exactly the same windows. The average displacement error (ADE) and the final displacement error (FDE) were computed in metres. For stochastic models, the error of the mean trajectory and the oracle best-of-$K$ error were reported separately, together with the average spread between samples (diversity). Latency was measured on a CPU with batch size one, after two warm-up calls. For a window with $T=12$ future steps, true positions $y_t$ and predicted positions $\hat{y}_t$, the errors were
+\begin{equation}
+\mathrm{ADE}=\frac{1}{T}\sum_{t=1}^{T}\lVert \hat{y}_t-y_t\rVert_2,\qquad
+\mathrm{FDE}=\lVert \hat{y}_T-y_T\rVert_2,
+\label{eq:ade}
+\end{equation}
+averaged over all windows. The oracle error and the diversity of the $K$ samples $\hat{y}^{(1)},\dots,\hat{y}^{(K)}$ were
+\begin{equation}
+\mathrm{ADE}_{\min}=\min_{k\le K}\mathrm{ADE}^{(k)},\qquad
+\mathrm{Div}=\frac{2}{K(K-1)}\sum_{i<j}\frac{1}{T}\sum_{t=1}^{T}\big\lVert\hat{y}^{(i)}_t-\hat{y}^{(j)}_t\big\rVert_2 .
+\label{eq:div}
+\end{equation}
+
+\subsection{Safety and Layout Experiments}
+The safety layer was evaluated on a multi-room building with 4, 8, and 16 pedestrians. For the layout study, each of the four families was simulated with $N=12$ and three seeds (42, 43, 44), giving twelve runs. Clearance time, mean evacuation time, throughput, wall or obstacle violations, collision pair-steps, and ERSI were recorded. If $t_i$ was the time at which pedestrian $i$ left the building, then
+\begin{equation}
+T_c=\max_{i} t_i,\qquad \Theta=\frac{N}{T_c},
+\label{eq:thr}
+\end{equation}
+where $T_c$ was the clearance time and $\Theta$ the throughput in pedestrians per second. All three layouts other than the baseline were compared with the open hall using the Delta Score.
+
+\subsection{Implementation}
+The software was written in Python with PyTorch for the neural models and pygame for the interactive window. Results were exported as CSV, JSON, and Markdown files, so that every table in this paper could be traced to a stored result file.
+
+\section{Results and Discussion}
+\subsection{Detection and Counting}
+Fine-tuning improved the detector on CrowdHuman validation data (Table~\ref{tab:det}). Precision rose from 0.655 to 0.855, recall from 0.446 to 0.718, and mAP@0.50 from 0.511 to 0.830. On PETS2009, the fine-tuned detector counted with an MAE of 1.32 and an RMSE of 1.70, and it overcounted slightly (mean signed error $+1.29$). The density network overcounted much more on this sparse footage (MAE 8.07 against a true mean of 5.85), although it was suited to dense images (MAE 58.9 on ShanghaiTech). The detector was therefore chosen for population estimation. A bias of about $+1.3$ people on a scene of about six people implied a possible overestimate of roughly 20\% for sparse clips, so the reviewed per-frame counts were important.
+
+\begin{table}[t]
+\caption{Person detection and counting results}
+\label{tab:det}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\columnwidth}{!}{\begin{tabular}{@{}llcccc@{}}
+\toprule
+Model & Data & Prec. & Rec. & mAP & MAE \\
+\midrule
+YOLOv8n, pretrained & CrowdHuman val & 0.655 & 0.446 & 0.511 & -- \\
+YOLOv8n, fine-tuned & CrowdHuman val & 0.855 & 0.718 & 0.830 & -- \\
+YOLOv8n, fine-tuned & PETS2009 & -- & -- & -- & 1.32 \\
+Density network & PETS2009 & -- & -- & -- & 8.07 \\
+Density network & ShanghaiTech & -- & -- & -- & 58.9 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Trajectory Prediction Accuracy}
+Table~\ref{tab:ade} and Fig.~\ref{fig:acc} gave the ordinary ADE for each scene. The constant-velocity model had the lowest error on HOTEL, ZARA1, ZARA2, and UNIV, and Social-LSTM edged ahead on ETH alone (1.005~m against 1.016~m). Among the learned models, Evacuation MID stayed closest to the baseline on four of the five scenes, while the larger general MID-style model was clearly worse, with errors between 0.87 and 1.80~m. The study therefore did not find that the diffusion model improved ordinary accuracy. Most pedestrians in these scenes walked in nearly straight lines, which suited a constant-velocity model well.
+
+\begin{table}[t]
+\caption{Ordinary ADE (m) on ETH/UCY; lower is better}
+\label{tab:ade}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Scene (windows) & CV & S-LSTM & Evac. MID & Gen. MID \\
+\midrule
+ETH (51) & 1.016 & \textbf{1.005} & 1.028 & 1.795 \\
+HOTEL (145) & \textbf{0.442} & 0.926 & 0.474 & 1.135 \\
+ZARA1 (183) & \textbf{0.451} & 0.484 & 0.461 & 0.866 \\
+ZARA2 (379) & \textbf{0.394} & 0.444 & 0.421 & 1.472 \\
+UNIV (1,592) & \textbf{0.562} & 0.666 & 0.580 & 1.094 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_eth_ucy_non_oracle_accuracy.png}
+\caption{Ordinary ADE (left) and FDE (right) on the five ETH/UCY scenes.}
+\label{fig:acc}
+\end{figure}
+
+The strength of Evacuation MID lay in its multiple futures. Its best-of-20 ADE ranged from 0.287 to 0.780~m, with a sample diversity of about 0.35~m, whereas the general MID-style model gave 0.456 to 0.956~m with a diversity of 1.14 to 1.62~m. Since the best-of-$K$ value was chosen using the ground truth, it described the quality of the candidate set and not the accuracy of a single forecast. Table~\ref{tab:orc} gives the ranges. In the interactive application (Fig.~\ref{fig:screen}) the candidates branched around obstacles, as intended.
+
+\begin{table}[t]
+\caption{Best-of-20 ADE and sample diversity (m), range over the five scenes}
+\label{tab:orc}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Best-of-20 ADE & Diversity \\
+\midrule
+Evacuation MID & 0.287--0.780 & about 0.35 \\
+General MID-style & 0.456--0.956 & 1.14--1.62 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/screen.png}
+\caption{Prediction mode of the interactive application, showing candidate paths, provenance, and safety status for the selected pedestrian.}
+\label{fig:screen}
+\end{figure}
+
+\subsection{Computational Cost}
+The mean CPU latency per sample was 0.01--0.03 ms for the constant-velocity model, 3.7--8.2 ms for Social-LSTM, 21.9--39.8 ms for Evacuation MID, and 127--192 ms for the general MID-style model. Evacuation MID was therefore about 3 to 7 times faster than the general model and had a checkpoint of 634 KB against 18.9 MB. The engine itself needed 14.3, 36.4, and 69.4 ms per physics step for 10, 25, and 50 pedestrians. Larger populations were not profiled, and the population range of the web workflow was limited for this reason. Table~\ref{tab:cost} collects these figures.
+
+\begin{table}[t]
+\caption{Cost of the predictors on a CPU (batch size one)}
+\label{tab:cost}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & Samples $K$ & Latency (ms) & Checkpoint \\
+\midrule
+Constant velocity & 1 & 0.01--0.03 & -- \\
+Social-LSTM & 1 & 3.7--8.2 & -- \\
+Evacuation MID & 20 & 21.9--39.8 & 634 KB \\
+General MID-style & 20 & 127--192 & 18.9 MB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\columnwidth]{figures/fig3_stacked.png}
+\caption{Per-sample CPU latency of the four predictors on each scene (a), and the trade-off between accuracy and latency (b).}
+\label{fig:lat}
+\end{figure}
+
+\subsection{Safety Layer}
+Table~\ref{tab:safe} summarised what the safety layer changed. It removed every wall violation at all three tested populations (96 trajectories crossed a wall before correction and none did afterwards). Neighbour-risk events fell from 47 to 0 at $N=8$ and from 56 to 3 at $N=16$, so a few conflicts remained at higher density. The cost was 51 to 105 ms per agent, and the mean displacement of points was 0.04 to 0.21 m. ADE improved slightly, but only against simulated ground truth, so this was read as better alignment with the walkable area and not as proof of better real-world forecasting.
+
+\begin{table}[t]
+\caption{Safety layer results, raw to corrected counts}
+\label{tab:safe}
+\centering
+\small
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$N$ & Trajectories & Wall violations & Neighbour risk \\
+\midrule
+4 & 40 & 16 $\rightarrow$ 0 & 0 $\rightarrow$ 0 \\
+8 & 80 & 36 $\rightarrow$ 0 & 47 $\rightarrow$ 0 \\
+16 & 160 & 44 $\rightarrow$ 0 & 56 $\rightarrow$ 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Layout Comparison}
+Table~\ref{tab:layout} and Fig.~\ref{fig:layout} compared the four layouts side by side for $N=12$, and Table~\ref{tab:delta} gave the Delta Score of each design against the open hall. All twelve runs ended with every pedestrian out of the building. The bottleneck stood out as the weak case. Clearing it took 29.0 s against 16.3 s in the open hall, a rise of 78\%, throughput dropped by 44\%, and ERSI went down from 96.3 to 84.3. Most of the ERSI loss came from the clearance term, because the 1.2 m opening left little room on either side. The corridor network was the quickest at 13.3 s (18\% faster than the hall) and it logged no wall or collision events, and its ERSI stayed close to that of the hall. The multi-room building cleared in a competitive 15.6 s, yet its simulated agents recorded many wall and obstacle violations. That pointed to a problem in its door and room geometry rather than in its speed. The direction of these results matched earlier bottleneck experiments \cite{seyfried2009}, but they came from a simulator and were not checked against real buildings.
+
+\begin{table}[t]
+\caption{Layout comparison, $N=12$, three seeds (mean $\pm$ SD)}
+\label{tab:layout}
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Layout & Clear. (s) & Thr. (ped/s) & Viol. & ERSI \\
+\midrule
+Open hall & 16.3$\pm$0.6 & 0.74$\pm$0.03 & 2.0 & 96.3$\pm$1.2 \\
+Bottleneck & 29.0$\pm$0.8 & 0.41$\pm$0.01 & 5.7 & 84.3$\pm$0.5 \\
+Corridor net. & \textbf{13.3}$\pm$1.5 & \textbf{0.91}$\pm$0.10 & \textbf{0.0} & 96.1$\pm$0.8 \\
+Multi-room & 15.6$\pm$1.2 & 0.77$\pm$0.06 & 51.3 & 93.7$\pm$0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Delta Score of each layout against the open hall ($N=12$)}
+\label{tab:delta}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Layout & Clearance & Throughput & ERSI \\
+\midrule
+Bottleneck & $+77.9\%$ & $-44.6\%$ & $-12.0$ pts \\
+Corridor network & $-18.4\%$ & $+23.0\%$ & $-0.2$ pts \\
+Multi-room & $-4.3\%$ & $+4.1\%$ & $-2.6$ pts \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/layouts.png}
+\caption{Clearance time (left) and provisional ERSI (right) for the four layouts (error bars: one standard deviation).}
+\label{fig:layout}
+\end{figure}
+
+The social-force baseline was also run at increasing populations (Table~\ref{tab:scale} and Fig.~\ref{fig:scale}). Between 4 and 20 pedestrians the clearance time barely moved, from 11.4 s to 11.9 s. At 32 pedestrians it reached 13.6 s, and the number of colliding pair-time-steps jumped from 3 to 143. The mean ERSI over six seeds fell steadily from 96.0 at $N=4$ to 75.7 at $N=32$, which suggested that the index could serve as a rough relative measure of congestion. The sharp change between 20 and 32 pedestrians also implied that an error in the estimated population would matter most in that region.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.66\columnwidth]{figures/fig6_stacked.png}
+\caption{Social-force baseline scaling with population: collisions and clearance time (a) and mean ERSI with standard deviation over six seeds (b).}
+\label{fig:scale}
+\end{figure}
+
+\begin{table}[!htb]
+\caption{Social-force baseline at increasing population (mean ERSI over six seeds)}
+\label{tab:scale}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Population $N$ & 4 & 10 & 20 & 32 \\
+\midrule
+Mean ERSI & 96.0 & 91.5 & 85.2 & 75.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Interactive Application}
+The interactive application drew the layout, the pedestrians, a telemetry panel, and the predictions in a single window. It ran in four modes: the plain simulation, prediction only, assisted evacuation, and driven evacuation. The layout, population, and mode were chosen from the command line, for instance a bottleneck with 40 pedestrians in prediction mode. By default the full prediction overlay was drawn for one selected pedestrian only, because drawing it for everyone was slow and cluttered. To make branching easier to see, the application was extended so that three more pedestrians also showed a trail, a heading arrow, and their own candidate paths.
+
+\subsection{Discussion}
+A few points stood out from the results. The constant-velocity model was hard to beat, which meant that a learned predictor had to earn its place by something other than average error. Here, that something was the set of obstacle-aware alternatives and the low cost of the small diffusion model. Reporting oracle and ordinary errors apart also helped: the best-of-20 error was roughly half of the ordinary error, but it could only be computed with the true path in hand. Geometry mattered a great deal as well. Changing nothing but the exit width and room structure moved the clearance time by almost a factor of two at the same population.
+
+For a planner, the practical lesson was to treat the population taken from a video as an estimate with a known bias. A short sensitivity run, with the population raised and lowered by about 20\%, would show how far a conclusion depended on that number. A layout that scored badly at the estimated population was likely to score badly at nearby populations too.
+
+\section{Limitations and Ethical Considerations}
+The work had several limits. The detector had been checked on sparse footage only, and it counted slightly high, so the mean count could overstate the population of a sparse clip. A mean also smooths over people who walk in or out during a clip, so it suited steady crowds better than changing ones. The error of the whole video-to-population step was not measured on its own; it was estimated from the per-frame error.
+
+On the prediction side, the constant-velocity baseline beat the learned models on most scenes, so the gain from the diffusion model was limited to its multiple, obstacle-aware candidates. The models were trained on pedestrian and synthetic data, and no real evacuation recordings were available. ERSI used equal weights and default thresholds, did not model smoke, and was never calibrated. The safety results were relative to the simulator, and the latency figures came from a single CPU.
+
+Two coverage gaps remained. The corridor network could not be used with the diffusion model because its adapter expected a rectangular boundary, and Trajectron++ and a layout-conditioned MID were left out for lack of checkpoints.
+
+Ethical points were also considered. Videos of public places could show identifiable people, yet the workflow needed only a count. Uploaded videos therefore did not have to be kept once counting was done, and only the aggregate counts were used afterwards. The outputs were meant to support planning discussions and not to certify a building as safe; a real decision would need expert review and validation against measured data.
+
+\section{Conclusion and Future Work}
+This paper described GenEvac-Sentinel, a framework that estimated the size of a crowd from video, simulated its evacuation in four layouts, predicted pedestrian paths, checked them for safety, and scored the layouts. A constant-velocity baseline remained the most accurate ordinary predictor, while Evacuation MID supplied diverse, obstacle-aware alternatives at a modest CPU cost. The safety layer removed all wall violations in the tested runs, and the layout comparison singled out the narrow bottleneck as the most severe design. The indices were provisional, and every result was relative to the simulator.
+
+The authors planned to measure the end-to-end population error on videos with known counts, to correct the detector's bias, and to use density-based counting for dense footage. The engine was to be profiled with larger populations, the diffusion adapter extended to non-rectangular layouts, and the ERSI weights calibrated once labelled evacuation data became available.
+
+\begin{thebibliography}{00}
+\bibitem{helbing1995} D. Helbing and P. Moln\'ar, ``Social force model for pedestrian dynamics,'' \emph{Phys. Rev. E}, vol. 51, no. 5, pp. 4282--4286, 1995.
+\bibitem{helbing2000} D. Helbing, I. Farkas, and T. Vicsek, ``Simulating dynamical features of escape panic,'' \emph{Nature}, vol. 407, pp. 487--490, 2000.
+\bibitem{helbing2007} D. Helbing, A. Johansson, and H. Z. Al-Abideen, ``Dynamics of crowd disasters: An empirical study,'' \emph{Phys. Rev. E}, vol. 75, no. 4, p. 046109, 2007.
+\bibitem{seyfried2009} A. Seyfried, O. Passon, B. Steffen, M. Boltes, T. Rupprecht, and W. Klingsch, ``New insights into pedestrian flow through bottlenecks,'' \emph{Transp. Sci.}, vol. 43, no. 3, pp. 395--406, 2009.
+\bibitem{redmon2016} J. Redmon, S. Divvala, R. Girshick, and A. Farhadi, ``You only look once: Unified, real-time object detection,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2016, pp. 779--788.
+\bibitem{jocher2023} G. Jocher, A. Chaurasia, and J. Qiu, ``Ultralytics YOLOv8,'' 2023. [Online]. Available: https://github.com/ultralytics/ultralytics
+\bibitem{shao2018} S. Shao \emph{et al.}, ``CrowdHuman: A benchmark for detecting human in a crowd,'' arXiv:1805.00123, 2018.
+\bibitem{zhang2016} Y. Zhang, D. Zhou, S. Chen, S. Gao, and Y. Ma, ``Single-image crowd counting via multi-column convolutional neural network,'' in \emph{Proc. IEEE CVPR}, 2016, pp. 589--597.
+\bibitem{li2018} Y. Li, X. Zhang, and D. Chen, ``CSRNet: Dilated convolutional neural networks for understanding the highly congested scenes,'' in \emph{Proc. IEEE CVPR}, 2018, pp. 1091--1100.
+\bibitem{ferryman2009} J. Ferryman and A. Shahrokni, ``PETS2009: Dataset and challenge,'' in \emph{Proc. IEEE Int. Workshop Perform. Eval. Tracking Surveillance (PETS)}, 2009, pp. 1--6.
+\bibitem{alahi2016} A. Alahi, K. Goel, V. Ramanathan, A. Robicquet, L. Fei-Fei, and S. Savarese, ``Social LSTM: Human trajectory prediction in crowded spaces,'' in \emph{Proc. IEEE CVPR}, 2016, pp. 961--971.
+\bibitem{gupta2018} A. Gupta, J. Johnson, L. Fei-Fei, S. Savarese, and A. Alahi, ``Social GAN: Socially acceptable trajectories with generative adversarial networks,'' in \emph{Proc. IEEE CVPR}, 2018, pp. 2255--2264.
+\bibitem{salzmann2020} T. Salzmann, B. Ivanovic, P. Chakravarty, and M. Pavone, ``Trajectron++: Dynamically-feasible trajectory forecasting with heterogeneous data,'' in \emph{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2020, pp. 683--700.
+\bibitem{gu2022} T. Gu \emph{et al.}, ``Stochastic trajectory prediction via motion indeterminacy diffusion,'' in \emph{Proc. IEEE/CVF CVPR}, 2022, pp. 17113--17122.
+\bibitem{ho2020} J. Ho, A. Jain, and P. Abbeel, ``Denoising diffusion probabilistic models,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 33, 2020, pp. 6840--6851.
+\bibitem{pellegrini2009} S. Pellegrini, A. Ess, K. Schindler, and L. Van Gool, ``You'll never walk alone: Modeling social behavior for multi-target tracking,'' in \emph{Proc. IEEE ICCV}, 2009, pp. 261--268.
+\bibitem{lerner2007} A. Lerner, Y. Chrysanthou, and D. Lischinski, ``Crowds by example,'' \emph{Comput. Graph. Forum}, vol. 26, no. 3, pp. 655--664, 2007.
+\bibitem{farneback2003} G. Farneb\"ack, ``Two-frame motion estimation based on polynomial expansion,'' in \emph{Proc. Scand. Conf. Image Anal. (SCIA)}, LNCS 2749, 2003, pp. 363--370.
+\bibitem{mehran2009} R. Mehran, A. Oyama, and M. Shah, ``Abnormal crowd behavior detection using social force model,'' in \emph{Proc. IEEE CVPR}, 2009, pp. 935--942.
+\end{thebibliography}
+
+\end{document}

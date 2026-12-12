@@ -1,0 +1,328 @@
+{
+  "schema_version": "1.0",
+  "id": "corridor_t__exit_near",
+  "width": 40.0,
+  "height": 23.0,
+  "walkable_areas": [
+    {
+      "id": "corridor_spine",
+      "bounds": {
+        "x": 0.0,
+        "y": 0.0,
+        "width": 40.0,
+        "height": 3.0
+      },
+      "connected_area_ids": [
+        "corridor_branch"
+      ],
+      "area_type": "corridor"
+    },
+    {
+      "id": "corridor_branch",
+      "bounds": {
+        "x": 18.5,
+        "y": 3.0,
+        "width": 3.0,
+        "height": 20.0
+      },
+      "connected_area_ids": [
+        "corridor_spine"
+      ],
+      "area_type": "corridor"
+    }
+  ],
+  "doorways": [
+    {
+      "id": "door_spine_branch",
+      "connected_area_ids": [
+        "corridor_spine",
+        "corridor_branch"
+      ],
+      "segment": {
+        "start": {
+          "x": 18.5,
+          "y": 3.0
+        },
+        "end": {
+          "x": 21.5,
+          "y": 3.0
+        }
+      },
+      "width": 3.0
+    }
+  ],
+  "exits": [
+    {
+      "id": "exit_west",
+      "segment": {
+        "start": {
+          "x": 0.0,
+          "y": 0.5
+        },
+        "end": {
+          "x": 0.0,
+          "y": 2.5
+        }
+      },
+      "width": 2.0,
+      "boundary": "left",
+      "connected_area_id": "corridor_spine",
+      "is_open": true
+    },
+    {
+      "id": "exit_east",
+      "segment": {
+        "start": {
+          "x": 40.0,
+          "y": 0.5
+        },
+        "end": {
+          "x": 40.0,
+          "y": 2.5
+        }
+      },
+      "width": 2.0,
+      "boundary": "right",
+      "connected_area_id": "corridor_spine",
+      "is_open": true
+    },
+    {
+      "id": "exit_south",
+      "segment": {
+        "start": {
+          "x": 19.0,
+          "y": 23.0
+        },
+        "end": {
+          "x": 21.0,
+          "y": 23.0
+        }
+      },
+      "width": 2.0,
+      "boundary": "bottom",
+      "connected_area_id": "corridor_branch",
+      "is_open": true
+    },
+    {
+      "id": "exit_extra_near",
+      "segment": {
+        "start": {
+          "x": 4.9,
+          "y": 0.0
+        },
+        "end": {
+          "x": 6.9,
+          "y": 0.0
+        }
+      },
+      "width": 2.0,
+      "boundary": "top",
+      "connected_area_id": "corridor_spine",
+      "is_open": true
+    }
+  ],
+  "walls": [
+    {
+      "id": "wall_spine_top_exit_extra_near_0",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 4.9,
+        "y": 0.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_spine_top_exit_extra_near_1",
+      "start": {
+        "x": 6.9,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_spine_bottom_west",
+      "start": {
+        "x": 0.0,
+        "y": 3.0
+      },
+      "end": {
+        "x": 18.5,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_spine_bottom_east",
+      "start": {
+        "x": 21.5,
+        "y": 3.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_branch_left",
+      "start": {
+        "x": 18.5,
+        "y": 3.0
+      },
+      "end": {
+        "x": 18.5,
+        "y": 23.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_branch_right",
+      "start": {
+        "x": 21.5,
+        "y": 3.0
+      },
+      "end": {
+        "x": 21.5,
+        "y": 23.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_west_0",
+      "start": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 0.0,
+        "y": 0.5
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_west_1",
+      "start": {
+        "x": 0.0,
+        "y": 2.5
+      },
+      "end": {
+        "x": 0.0,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "positive"
+    },
+    {
+      "id": "wall_east_0",
+      "start": {
+        "x": 40.0,
+        "y": 0.0
+      },
+      "end": {
+        "x": 40.0,
+        "y": 0.5
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_east_1",
+      "start": {
+        "x": 40.0,
+        "y": 2.5
+      },
+      "end": {
+        "x": 40.0,
+        "y": 3.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_south_0",
+      "start": {
+        "x": 18.5,
+        "y": 23.0
+      },
+      "end": {
+        "x": 19.0,
+        "y": 23.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    },
+    {
+      "id": "wall_south_1",
+      "start": {
+        "x": 21.0,
+        "y": 23.0
+      },
+      "end": {
+        "x": 21.5,
+        "y": 23.0
+      },
+      "thickness": 0.2,
+      "wall_type": "exterior",
+      "alignment": "negative"
+    }
+  ],
+  "obstacles": [],
+  "spawn_regions": [],
+  "metadata": {
+    "family_name": "CorridorNetwork",
+    "generator_version": "1.0.0",
+    "seed": 42,
+    "parameters": {
+      "spine_length": 40.0,
+      "spine_width": 3.0,
+      "junction_type": "T_JUNCTION",
+      "branch_length": 20.0,
+      "branch_width": 3.0,
+      "branch_offset": 20.0,
+      "branch_side": "south",
+      "exit_width": 2.0,
+      "wall_thickness": 0.2
+    },
+    "room_count": 2,
+    "obstacle_count": 0,
+    "exit_count": 4,
+    "total_walkable_area": 180.0,
+    "complexity_score": 0.1083,
+    "complexity_factors": {
+      "compartmentalization": 0.1,
+      "topological_density": 0.3333,
+      "obstacle_density": 0.0,
+      "bottleneck_severity": 0.0,
+      "exit_distribution": 0.0
+    },
+    "catalog_name": "corridor_t__exit_near",
+    "catalog_base": "corridor_t",
+    "catalog_feature": "exit_near",
+    "layout_family": "corridor_network"
+  }
+}
