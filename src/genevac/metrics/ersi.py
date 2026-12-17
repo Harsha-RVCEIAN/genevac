@@ -102,6 +102,7 @@ class ERSIConfig:
     visibility_unit: str = "m"
 
     measurement_protocol: str = "route_level_v1"
+    risk_cap: float = 1.0
 
     def __post_init__(self) -> None:
         if not isinstance(self.formula_version, str) or not self.formula_version.strip():
@@ -177,6 +178,9 @@ class ERSIConfig:
             if not isinstance(uval, str) or not uval.strip():
                 raise ValueError(f"Unit '{uname}' must be a non-empty string, got {uval!r}")
 
+        if not _is_valid_number(self.risk_cap) or not (0.0 < float(self.risk_cap) <= 1.0):
+            raise ValueError(f"risk_cap must be a finite number in (0, 1], got {self.risk_cap!r}")
+
     def units_map(self) -> Dict[str, str]:
         return {
             "detour": self.max_detour_unit,
@@ -207,6 +211,7 @@ class ERSIConfig:
             "thresholds": self.thresholds_map(),
             "units": self.units_map(),
             "measurement_protocol": self.measurement_protocol,
+            "risk_cap": float(self.risk_cap),
         }
 
 
@@ -464,6 +469,7 @@ def calculate_ersi(
         else:  # pragma: no cover
             raise ValueError(f"Unsupported ERSI component: {comp}")
 
+        r_val = min(r_val, float(cfg.risk_cap))
         safety_factor = 1.0 - r_val
         weighted_factor = 1.0 if w == 0.0 else (0.0 if safety_factor <= 0.0 else safety_factor ** w)
         product *= weighted_factor

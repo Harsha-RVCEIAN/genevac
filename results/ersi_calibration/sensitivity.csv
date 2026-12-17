@@ -1,0 +1,21 @@
+N,study,draws,baseline_ranking,baseline_worst_layout,kendall_tau_median,kendall_tau_p05,worst_unchanged_pct,pair_open_hall_vs_bottleneck_pct,pair_open_hall_vs_corridor_network_pct,pair_open_hall_vs_multi_room_pct,pair_bottleneck_vs_corridor_network_pct,pair_bottleneck_vs_multi_room_pct,pair_corridor_network_vs_multi_room_pct
+12,dirichlet_alpha_1,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,83.5,100.0,100.0,89.7,100.0,100.0
+12,dirichlet_alpha_5,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,1.0,100.0,97.9,100.0,100.0,99.9,100.0,100.0
+12,random_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,64.3,100.0,100.0,96.8,100.0,100.0
+12,joint_alpha5_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,70.1,97.9,100.0,94.6,100.0,100.0
+20,dirichlet_alpha_1,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.3333,100.0,61.1,94.0,100.0,96.2,100.0,100.0
+20,dirichlet_alpha_5,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,75.8,100.0,100.0,100.0,100.0,100.0
+20,random_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,65.2,100.0,100.0,99.9,100.0,100.0
+20,joint_alpha5_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,64.2,97.5,100.0,99.6,100.0,100.0
+32,dirichlet_alpha_1,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,0.6667,0.6667,100.0,49.8,95.6,100.0,99.8,100.0,100.0
+32,dirichlet_alpha_5,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,56.8,100.0,100.0,100.0,100.0,100.0
+32,random_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,50.3,100.0,100.0,100.0,100.0,100.0
+32,joint_alpha5_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,55.4,99.3,100.0,100.0,100.0,100.0
+40,dirichlet_alpha_1,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,0.6667,0.6667,100.0,48.0,98.2,100.0,99.8,100.0,100.0
+40,dirichlet_alpha_5,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,55.1,100.0,100.0,100.0,100.0,100.0
+40,random_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,0.6667,0.6667,100.0,47.1,100.0,100.0,100.0,100.0,100.0
+40,joint_alpha5_thresholds,1000,corridor_network > bottleneck > open_hall > multi_room,multi_room,1.0,0.6667,100.0,50.6,99.0,100.0,100.0,100.0,100.0
+60,dirichlet_alpha_1,1000,corridor_network > open_hall > bottleneck > multi_room,multi_room,1.0,0.6667,100.0,62.0,98.2,100.0,100.0,100.0,100.0
+60,dirichlet_alpha_5,1000,corridor_network > open_hall > bottleneck > multi_room,multi_room,1.0,0.6667,100.0,70.8,100.0,100.0,100.0,100.0,100.0
+60,random_thresholds,1000,corridor_network > open_hall > bottleneck > multi_room,multi_room,1.0,0.6667,100.0,67.7,100.0,100.0,100.0,100.0,100.0
+60,joint_alpha5_thresholds,1000,corridor_network > open_hall > bottleneck > multi_room,multi_room,1.0,0.6667,100.0,61.8,99.8,100.0,100.0,100.0,100.0

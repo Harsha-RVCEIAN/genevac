@@ -1,0 +1,11 @@
+target,fold,held_out_family,train_runs,test_runs,w_detour,w_clearance,w_crowd_density,w_exit_congestion,train_spearman,test_spearman_fit,test_spearman_equal_w
+completion_rate,pooled_all_4,NONE,120,120,0.0,0.55,0.45,0.0,0.4951,0.4951,0.0567
+completion_rate,lofo_holdout_open_hall,open_hall,90,30,0.0,1.0,0.0,0.0,0.5395,,
+completion_rate,lofo_holdout_bottleneck,bottleneck,90,30,0.0,0.0,1.0,0.0,0.1383,0.4174,0.4076
+completion_rate,lofo_holdout_corridor_network,corridor_network,90,30,0.0,0.55,0.45,0.0,0.5296,,
+completion_rate,lofo_holdout_multi_room,multi_room,90,30,0.0,0.3,0.7,0.0,0.5432,0.0687,
+clearance_time_s_per_N,pooled_all_4,NONE,120,120,0.0,1.0,0.0,0.0,-0.5717,-0.5717,-0.0922
+clearance_time_s_per_N,lofo_holdout_open_hall,open_hall,90,30,0.0,1.0,0.0,0.0,-0.7901,,0.2329
+clearance_time_s_per_N,lofo_holdout_bottleneck,bottleneck,90,30,0.4,0.6,0.0,0.0,-0.3338,,0.089
+clearance_time_s_per_N,lofo_holdout_corridor_network,corridor_network,90,30,0.0,1.0,0.0,0.0,-0.7252,,0.3878
+clearance_time_s_per_N,lofo_holdout_multi_room,multi_room,90,30,0.2,0.8,0.0,0.0,-0.7645,,
